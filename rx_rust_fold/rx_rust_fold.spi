@@ -1,0 +1,9 @@
+:< regex_charset
+:< regex_rust_lex
+
+:= main () : i32 =
+    export "rx_literal_step_at" literal_step_at
+    export "rx_escaped_class_at" escaped_class_at
+    export "rx_posix_class_of" posix_class_of
+    export "rx_fold_class_at" fold_class_at
+    0i32

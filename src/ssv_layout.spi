@@ -84,6 +84,8 @@
 :~ layout (g : graph) (f : i32) : list point =
     frames_to (links g) (min f (listm::length g::states - 1i32)) 0i32 []
 
+:= layout_at ((g, f) : graph * i32) : list point = layout g f
+
 :~ quantized (v : f64) : i64 = !!!!Conv(`i64, v * 1000000.0)
 
 :~ digest (ps : list point) : i64 =

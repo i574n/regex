@@ -1,0 +1,9 @@
+:< regex_charset
+:< regex_rust_lex
+:< regex_rust_class
+
+:= main () : i32 =
+    export "rx_class_step_at" class_step_at
+    export "rx_rust_codes_of" rust_codes_of
+    export "rx_skip_space_at" skip_space_at
+    0i32

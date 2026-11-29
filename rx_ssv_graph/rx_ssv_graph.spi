@@ -1,0 +1,6 @@
+:< regex_syntax
+:< ssv_graph
+
+:= main () : i32 =
+    export "rx_ssv_graph_for" graph_for
+    0i32

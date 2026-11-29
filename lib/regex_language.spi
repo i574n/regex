@@ -100,6 +100,8 @@
     := t = { codes = codes; size = code_count codes 0i32 }
     verdict_of (inter_sorted (ends r t 0i32) [ t::size ] <> [])
 
+:= language_answer_on ((r, codes) : re * list u32) : verdict = language_answer r codes
+
 :~ ^ answers_on (r : re) (ws : list (list u32)) : list verdict =
     ?= ws ?|
     | w :: rest => language_answer r w :: answers_on r rest

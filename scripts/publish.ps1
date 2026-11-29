@@ -17,7 +17,7 @@ if (!(Test-Path $renderer)) { throw "VIDEO-FAILED regex/ssv / $renderer is missi
 $env:SSV_WIDTH, $env:SSV_HEIGHT, $env:SSV_FRAMES = $width, $height, $frames
 $hashes = foreach ($run in 1, 2) {
     $env:SSV_FRAMES_OUT = $raw
-    { & $renderer } | Invoke-Block
+    { & $renderer } | Invoke-Block | Out-Host
     $rawBytes = (Get-Item $raw).Length
     if ($rawBytes -ne $width * $height * 3 * $frames) { throw "VIDEO-FAILED regex/ssv / raw frames $rawBytes B, expected $($width * $height * 3 * $frames)" }
     (Get-FileHash $raw -Algorithm SHA256).Hash

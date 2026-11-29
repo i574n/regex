@@ -1,0 +1,16 @@
+[package]
+name = "rx_unicode"
+version = "0.0.1"
+edition = "2024"
+license-file = "../../LICENSE"
+
+[package.metadata.spiral]
+entry = "rx_unicode.spi"
+output = "rx_unicode.rs"
+
+[lib]
+name = "rx_unicode"
+path = "rx_unicode.rs"
+
+[dependencies]
+rx_model = { workspace = true }

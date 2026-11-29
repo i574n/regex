@@ -82,6 +82,8 @@
     | Built d => graph_of d
     | StateCapReached _ => { states = []; edges = []; rounds = [] }
 
+:= graph_for (r : re) : graph = graph_or_empty r
+
 :~ kinds (g : graph) : list state_kind = listm::map (\ (s : state_row) => s::kind) g::states
 
 :~ to_state (e : edge_row) : bool =

@@ -77,6 +77,10 @@
     | Same => !+
     | _ => !-
 
+:= same_re_pair ((a, b) : re * re) : bool = same_re a b
+
+:= order_pair ((a, b) : re * re) : order = order_re a b
+
 := is_nothing (r : re) : bool =
     ?= r ?|
     | Nothing => !+
@@ -178,6 +182,20 @@
     ?= up ?|
     | Bounded n => bounded_repeat a low n up
     | Unbounded => ? low = 0u32 ?> star a |: repeat_atom a low up
+
+:= seq_pair ((a, b) : re * re) : re = seq a b
+
+:= alt_pair ((a, b) : re * re) : re = alt a b
+
+:= both_pair ((a, b) : re * re) : re = both a b
+
+:= negate_one (a : re) : re = negate a
+
+:= star_one (a : re) : re = star a
+
+:= repeat_of ((a, low, up) : re * u32 * upper) : re = repeat a low up
+
+:= insert_leaf_into ((leaf, sorted) : re * list re) : list re = insert_leaf leaf sorted
 
 := set (s : char_set normal) : re = ? is_empty s ?> Nothing |: Set s
 

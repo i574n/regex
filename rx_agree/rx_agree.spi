@@ -1,0 +1,13 @@
+:< regex_syntax
+:< agreement
+:< partial
+
+:= agreement_triple ((salt, n, r) : u32 * u32 * re) : agreement = agreement_on salt n r
+
+:= agreement_same (a : agreement) : agreement = a
+
+:= main () : i32 =
+    export "rx_agreement_triple" agreement_triple
+    export "rx_nfa_matches_on" nfa_matches_on
+    export "rx_agreement_same" agreement_same
+    0i32

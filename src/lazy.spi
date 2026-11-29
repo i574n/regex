@@ -22,7 +22,7 @@
 
 :~ ^ find_node (r : re) (nodes : list (re * interned)) : option interned =
     ?= nodes ?|
-    | (k, n) :: rest => ? same_re r k ?> Some n |: find_node r rest
+    | (k, n) :: rest => ? same_re_pair (r, k) ?> Some n |: find_node r rest
     | [] => None
 
 :~ ^ node_re (i : i32) (nodes : list (re * interned)) : re =
@@ -47,7 +47,7 @@
     | [] => None
 
 :~ stepped (key : i32 * i32) (n : interned) (code : u32) (c : cache) : node * cache =
-    := v, c = intern (derive code (node_re (interned_index n) c::nodes)) c
+    := v, c = intern (derive_at (code, node_re (interned_index n) c::nodes)) c
     v, { c ?| steps = (key, v) :: c::steps }
 
 :~ step_lazy (e : engine) (n : interned) (code : u32) (c : cache) : node * cache =
@@ -56,7 +56,7 @@
     | Some v => v, c
     | None => stepped key n code c
 
-:~ node_verdict (n : interned) (c : cache) : verdict = verdict_of (nullable (node_re (interned_index n) c::nodes))
+:~ node_verdict (n : interned) (c : cache) : verdict = verdict_of (nullable_re (node_re (interned_index n) c::nodes))
 
 :~ ^ run_from_node (e : engine) (at : node) (codes : list u32) (c : cache) : verdict * cache =
     ?= at ?|
@@ -205,7 +205,7 @@
     | After => 1i32
 
 :~ ^ tree_slot (s : store) (r : re) (at : i32) : slot =
-    := side = side_of (order_re r (am'::index_base at (nodes_of s)))
+    := side = side_of (order_pair (r, am'::index_base at (nodes_of s)))
     ? side < 0i32 ?> Found at |: tree_next s r at side
 
 :& :~ tree_next (s : store) (r : re) (at : i32) (side : i32) : slot =
@@ -240,7 +240,7 @@
     | _ => ? is_nothing r ?> -1i32 |? n >= s::cap ?> -3i32 |: place s r slot n
 
 :~ computed_step (s : store) (node : i32) (c : u32) (key : i32) : i32 =
-    := next = intern_in s (derive c (am'::index_base node (nodes_of s)))
+    := next = intern_in s (derive_at (c, am'::index_base node (nodes_of s)))
     am'::set_base (steps_of s) key next
     next
 
@@ -255,7 +255,7 @@
 :& :~ run_on (s : store) (node : i32) (codes : list u32) : store_answer =
     ?= codes ?|
     | c :: rest => run_in s (step_in s node c) rest
-    | [] => Answered (verdict_of (nullable (am'::index_base node (nodes_of s))))
+    | [] => Answered (verdict_of (nullable_re (am'::index_base node (nodes_of s))))
 
 := store_of (r : re) (cap : i32) : store * i32 =
     := s = empty_store r cap
@@ -345,14 +345,24 @@
 
 ///> c
 ///> rust
-:# a_refused_build_falls_back_to_the_lazy_engine_and_agrees_with_eager_on_every_short_word =
+:# a_refused_build_falls_back_to_the_lazy_engine =
     := ~r = fourth_from_end ()
-    := m = matcher_within 4i32 65536i32 r
-    (is_lazy m, matcher_misses m (build r) (words_upto 6i32 [ [] ] []) 0i32) |> _assert_eq (!+, 0i32)
+    is_lazy (matcher_within 4i32 65536i32 r) |> _assert_eq !+
 
 ///> c
 ///> rust
-:# a_lazy_store_that_overflows_still_answers_through_the_unbounded_engine =
+:# the_lazy_engine_agrees_with_eager_on_every_short_word =
     := ~r = fourth_from_end ()
-    := m = matcher_within 4i32 2i32 r
-    (match_with m [ 49u32; 48u32; 48u32; 48u32 ], match_with m [ 48u32; 48u32 ]) |> _assert_eq (Accepted, Rejected)
+    matcher_misses (matcher_within 4i32 65536i32 r) (build r) (words_upto 6i32 [ [] ] []) 0i32 |> _assert_eq 0i32
+
+///> c
+///> rust
+:# a_lazy_store_that_overflows_still_accepts_through_the_unbounded_engine =
+    := ~r = fourth_from_end ()
+    match_with (matcher_within 4i32 2i32 r) [ 49u32; 48u32; 48u32; 48u32 ] |> _assert_eq Accepted
+
+///> c
+///> rust
+:# a_lazy_store_that_overflows_still_rejects_through_the_unbounded_engine =
+    := ~r = fourth_from_end ()
+    match_with (matcher_within 4i32 2i32 r) [ 48u32; 48u32 ] |> _assert_eq Rejected

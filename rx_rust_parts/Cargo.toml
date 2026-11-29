@@ -1,0 +1,27 @@
+[package]
+name = "rx_rust_parts"
+version = "0.0.1"
+edition = "2024"
+license-file = "../../LICENSE"
+
+[package.metadata.spiral]
+entry = "rx_rust_parts.spi"
+output = "rx_rust_parts.rs"
+
+[lib]
+name = "rx_rust_parts"
+path = "rx_rust_parts.rs"
+
+[dependencies]
+rx_rust_class = { workspace = true }
+rx_rust_fold = { workspace = true }
+rx_rust_lex = { workspace = true }
+rx_workloads = { workspace = true }
+rx_agree = { workspace = true }
+rx_cert = { workspace = true }
+rx_min = { workspace = true }
+rx_dfa = { workspace = true }
+rx_deriv = { workspace = true }
+rx_unicode = { workspace = true }
+rx_fixtures = { workspace = true }
+rx_model = { workspace = true }

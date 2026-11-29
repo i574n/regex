@@ -1,0 +1,8 @@
+:< regex_charset
+:< regex_rust_lex
+:< regex_rust
+
+:= main () : i32 =
+    export "rx_parse_rust_of" parse_rust_of
+    export "rx_refusal_of_pattern" refusal_of_pattern
+    0i32

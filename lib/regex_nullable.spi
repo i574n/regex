@@ -102,6 +102,8 @@
     | Accepts _ => !+
     | Rejects _ => !-
 
+:= nullable_re (r : re) : bool = nullable r
+
 :~ wrap_text (tag : string) (inner : string) : string = tag ++# "(" ++# inner ++# ")"
 
 :~ pair_text (tag : string) (l : string) (r : string) : string = tag ++# "(" ++# l ++# "," ++# r ++# ")"

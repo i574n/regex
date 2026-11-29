@@ -79,17 +79,21 @@
     | p :: rest => listm::fold expand { lo = p; hi = p } rest
     | [] => { lo = origin (); hi = { x = 1.0; y = 1.0 } }
 
+:~ fit_scale (lo : point) (hi : point) (fw : f64) (fh : f64) (margin : f64) : f64 =
+    := spanx = hi::x - lo::x + 0.000001
+    := spany = hi::y - lo::y + 0.000001
+    min ((fw - 2.0 * margin) / spanx) ((fh - 2.0 * margin) / spany)
+
+:~ fit_center (lo : point) (hi : point) : point = { x = (lo::x + hi::x) * 0.5; y = (lo::y + hi::y) * 0.5 }
+
 :~ fit (bx : box) (w : i32) (h : i32) (margin : f64) (p : point) : point =
     := fw = !!!!Conv(`f64, w)
     := fh = !!!!Conv(`f64, h)
     := lo = bx::lo
     := hi = bx::hi
-    := spanx = hi::x - lo::x + 0.000001
-    := spany = hi::y - lo::y + 0.000001
-    := s = min ((fw - 2.0 * margin) / spanx) ((fh - 2.0 * margin) / spany)
-    := cx = (lo::x + hi::x) * 0.5
-    := cy = (lo::y + hi::y) * 0.5
-    { x = fw * 0.5 + (p::x - cx) * s; y = fh * 0.5 + (p::y - cy) * s }
+    := s = fit_scale lo hi fw fh margin
+    := c = fit_center lo hi
+    { x = fw * 0.5 + (p::x - c::x) * s; y = fh * 0.5 + (p::y - c::y) * s }
 
 :~ bg () : rgb = { r = 0.07; g = 0.08; b = 0.10 }
 
@@ -174,9 +178,10 @@
     := n = listm::length (class_palette ())
     color_of_class 0i32 |> _assert_eq (color_of_class n)
 
+:~ two_state_graph () : graph =
+    { states = [ { index = 0i32; kind = Live }; { index = 1i32; kind = Accepting } ]; edges = []; rounds = [] }
+
 ///> rust
 :# scene_of_places_one_node_per_discovered_state =
-    := g = { states = [ { index = 0i32; kind = Live }; { index = 1i32; kind = Accepting } ]; edges = []; rounds = [] }
-    := ps = [ { x = 0.0; y = 0.0 }; { x = 1.0; y = 0.0 } ]
-    := sc = scene_of g ps 32i32 32i32 4.0
+    := sc = scene_of (two_state_graph ()) [ { x = 0.0; y = 0.0 }; { x = 1.0; y = 0.0 } ] 32i32 32i32 4.0
     listm::length sc::nodes |> _assert_eq 2i32

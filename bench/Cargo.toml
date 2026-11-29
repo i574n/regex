@@ -14,10 +14,32 @@ name = "regex-bench"
 path = "bench.rs"
 
 [dependencies]
+rx_bench_ext = { workspace = true }
+rx_bench_core = { workspace = true }
+rx_bench_fuzz = { workspace = true }
+rx_hopcroft = { workspace = true }
+rx_bench_extra = { workspace = true }
+rx_rust = { workspace = true }
+rx_rust_word = { workspace = true }
+rx_rust_parts = { workspace = true }
+rx_rust_class = { workspace = true }
+rx_rust_fold = { workspace = true }
+rx_rust_lex = { workspace = true }
+rx_dense = { workspace = true }
+rx_table = { workspace = true }
+rx_bytes = { workspace = true }
+rx_workloads = { workspace = true }
+rx_agree = { workspace = true }
+rx_cert = { workspace = true }
+rx_min = { workspace = true }
+rx_dfa = { workspace = true }
+rx_deriv = { workspace = true }
+rx_unicode = { workspace = true }
+rx_fixtures = { workspace = true }
+rx_model = { workspace = true }
 rx_external = { workspace = true }
 rx_crate = { workspace = true }
 rx_lazy = { workspace = true }
 rx_emit = { workspace = true }
 rx_facts = { workspace = true }
 rx_conformance = { workspace = true }
-bench_parts = { path = "bench_parts" }

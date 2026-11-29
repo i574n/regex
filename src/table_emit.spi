@@ -132,20 +132,22 @@
 
 :~ law_tables () : list table = listm::map minimal_table [ fourth_from_end (); ends_in_zero (); zero_runs () ]
 
+:~ law_words () : list (list u32) = words_upto 6i32 [ [] ] []
+
+:~ laws_with (rebuild : table_lists -> table) : bool =
+    := tables = law_tables ()
+    := same = same_answers (law_words ())
+    round_trip::laws_hold round_trip::Iso same same_lists lists_of rebuild tables (listm::map lists_of tables)
+
+:~ tight_with (rebuild : table_lists -> table) : bool =
+    := tables = law_tables ()
+    := same = same_answers (law_words ())
+    round_trip::tight round_trip::Iso same same_lists lists_of rebuild tables (listm::map lists_of tables)
+
 ///> rust
 :# a_table_and_its_emitted_lists_are_declared_an_iso_and_both_round_trips_hold =
-    := words = words_upto 6i32 [ [] ] []
-    := tables = law_tables ()
-    := lists = listm::map lists_of tables
-    (
-        round_trip::laws_hold round_trip::Iso (same_answers words) same_lists lists_of table_of_lists tables lists,
-        round_trip::tight round_trip::Iso (same_answers words) same_lists lists_of table_of_lists tables lists
-    )
-    |> _assert_eq (!+, !+)
+    (laws_with table_of_lists, tight_with table_of_lists) |> _assert_eq (!+, !+)
 
 ///> rust
 :# a_rebuild_that_drops_the_accepting_states_breaks_the_declared_laws =
-    := words = words_upto 6i32 [ [] ] []
-    := tables = law_tables ()
-    round_trip::laws_hold round_trip::Iso (same_answers words) same_lists lists_of rejecting_everything tables (listm::map lists_of tables)
-    |> _assert_eq !-
+    laws_with rejecting_everything |> _assert_eq !-

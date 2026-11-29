@@ -1,0 +1,22 @@
+:< ssv_graph
+:< ssv_layout
+:< ssv_render
+:< sm'_operators
+
+:== reel = { w : i32; h : i32; count : i32; margin : f64 }
+
+:~ layout_frame (states : i32) (r : reel) (k : i32) : i32 = k * states / r::count
+
+:~ entered_graph (g : graph) (m : i32) : graph =
+    := entered = \ (e : edge_row) => e::source < m && (?= e::target ?| ToState t => t < m | ToDead => !+)
+    { g with states = g::states |> listm'::filter (\ (s : state_row) => s::index < m); edges = g::edges |> listm'::filter entered }
+
+:~ frame_of (g : graph) (states : i32) (r : reel) (k : i32) : list u8 =
+    := ps = layout_at (g, layout_frame states r k)
+    frame_bytes (scene_of (entered_graph g (listm::length ps : i32)) ps r::w r::h r::margin)
+
+:= frame_at ((g, states, r, k) : graph * i32 * reel * i32) : list u8 = frame_of g states r k
+
+:= main () : i32 =
+    export "rx_ssv_frame_at" frame_at
+    0i32

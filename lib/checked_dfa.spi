@@ -1,0 +1,108 @@
+///- --package .
+:# checked_dfa static =
+    :< testing
+
+:< sm'_operators
+:< regex_derivative
+:< regex_dfa
+
+:== flat_row = bool * list i32
+
+:! checked_table = { rows : list flat_row; start : i32; width : i32 }
+
+:| checked =
+    | Checked : checked_table
+    | Refused : string
+
+:= malformed_start () : string = "the start state is past the last state"
+
+:= malformed_rows () : string = "a row's width differs from the class count, or a target is past the last state"
+
+:~ target_index (sink : i32) (t : target) : i32 =
+    ?= t ?|
+    | Dead => sink
+    | To s => state_index s
+
+:~ ^ repeated (count : i32) (x : i32) : list i32 = ? count <= 0 ?> [] |: x :: repeated (count - 1) x
+
+:~ flat_of (sink : i32) (r : row) : flat_row = r::accepting = Accepted, listm::map (target_index sink) r::next
+
+:~ ^ flat_rows (sink : i32) (width : i32) (rows : list row) : list flat_row =
+    ?= rows ?|
+    | r :: rest => flat_of sink r :: flat_rows sink width rest
+    | [] => [ (!-, repeated width sink) ]
+
+:~ row_accepts (r : flat_row) : bool =
+    := accepts, _ = r
+    accepts
+
+:~ row_next (r : flat_row) : list i32 =
+    := _, next = r
+    next
+
+:~ ^ targets_in_range (count : i32) (targets : list i32) : bool =
+    ?= targets ?|
+    | t :: rest => t >= 0 && t < count && targets_in_range count rest
+    | [] => !+
+
+:~ ^ rows_valid (width : i32) (count : i32) (rows : list flat_row) : bool =
+    ?= rows ?|
+    | r :: rest =>
+        listm::length (row_next r) = width && targets_in_range count (row_next r) && rows_valid width count rest
+    | [] => !+
+
+:= checked_of_flat (width : i32) (start : i32) (all : list flat_row) : checked =
+    := count = listm::length all
+    ? start < 0 || start >= count
+    ?> Refused (malformed_start ())
+    |? rows_valid width count all
+    ?> Checked ({ rows = all; start = start; width = width } |> checked_table)
+    |: Refused (malformed_rows ())
+
+:= checked_of (width : i32) (d : dfa) : checked =
+    := sink = listm::length d::rows
+    checked_of_flat width (target_index sink d::start) (flat_rows sink width d::rows)
+
+:~ ^ row_of (i : i32) (rows : list flat_row) : flat_row =
+    ?= rows ?|
+    | r :: rest => ? i = 0 ?> r |: row_of (i - 1) rest
+    | [] => failwith "checked_dfa.row_of / unreachable: the validator admitted this table"
+
+:~ ^ target_of (c : i32) (next : list i32) : i32 =
+    ?= next ?|
+    | t :: rest => ? c = 0 ?> t |: target_of (c - 1) rest
+    | [] => failwith "checked_dfa.target_of / unreachable: the validator admitted this row width"
+
+:~ ^ run_rows (rows : list flat_row) (state : i32) (classes : list i32) : bool =
+    ?= classes ?|
+    | c :: rest => run_rows rows (target_of c (row_next (row_of state rows))) rest
+    | [] => row_accepts (row_of state rows)
+
+:= run_classes ((checked_table d) : checked_table) (classes : list i32) : bool = run_rows d::rows d::start classes
+
+:= refusal_of (c : checked) : string =
+    ?= c ?|
+    | Checked _ => ""
+    | Refused why => why
+
+:= runs_on (c : checked) (classes : list i32) : bool =
+    ?= c ?|
+    | Checked d => run_classes d classes
+    | Refused _ => !-
+
+///> rust
+:# a_well_formed_table_is_checked_and_runs =
+    := c = checked_of_flat 2 0 [ (!-, [ 0; 1 ]); (!+, [ 1; 1 ]) ]
+    (refusal_of c, runs_on c [ 0; 1 ], runs_on c [ 0; 0 ]) |> _assert_eq ("", !+, !-)
+
+///> rust
+:# an_out_of_range_target_is_refused_not_redirected =
+    refusal_of (checked_of_flat 2 0 [ (!-, [ 0; 5 ]) ]) |> _assert_eq (malformed_rows ())
+
+///> rust
+:# a_ragged_row_is_refused =
+    refusal_of (checked_of_flat 2 0 [ (!-, [ 0 ]); (!+, [ 1; 1 ]) ]) |> _assert_eq (malformed_rows ())
+
+///> rust
+:# a_start_past_the_last_state_is_refused =
+    refusal_of (checked_of_flat 1 3 [ (!-, [ 0 ]) ]) |> _assert_eq (malformed_start ())

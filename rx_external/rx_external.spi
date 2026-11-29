@@ -1,7 +1,7 @@
 :< regex_syntax
 :< regex_derivative
 :< semantics
-:< workloads
+:< rx_workloads
 :< sm'_operators
 
 := backtracking_verdict (r : re) (w : list u32) : verdict =
@@ -18,7 +18,7 @@
     ? left <= 0i32 ?> count |: backtrack_passes r words (left - 1i32) (backtrack_hits r words 0i32)
 
 := external_nanos ((i, ws) : i32 * list (list u32)) : u64 * i32 =
-    := r = workload_regex (workload_of_index i)
+    := r = rx_workloads.workload_regex_at i
     := before = date_time.monotonic_nanoseconds ()
     := count = backtrack_passes r ws 25i32 0i32
     date_time.monotonic_nanoseconds () - before, count

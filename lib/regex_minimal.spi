@@ -169,6 +169,8 @@
     := rows, regexes = quotient_rows d blocks (count - 1i32) count [] []
     { classes = d::classes; start = block_target (block_of d::start blocks); rows = rows; regexes = regexes }
 
+:= minimize_dfa (d : dfa) : dfa = minimize d
+
 := minimal_size (b : built) : size =
     ?= b ?|
     | Built d => States (state_count (minimize d))
@@ -282,7 +284,10 @@
 
 :~ ^ mark_preds (p : partition) (ps : list i32) (stamp : i32) (touched : list i32) : list i32 =
     ?= ps ?|
-    | s :: rest => ? am'::index_base s p::mark = stamp ?> mark_preds p rest stamp touched |: mark_new p s rest stamp touched
+    | s :: rest =>
+        ? am'::index_base s p::mark = stamp
+        ?> mark_preds p rest stamp touched
+        |: mark_new p s rest stamp touched
     | [] => touched
 
 :& :~ mark_new (p : partition) (s : i32) (rest : list i32) (stamp : i32) (touched : list i32) : list i32 =
@@ -309,14 +314,21 @@
         move_to p rest b
     | [] => ()
 
+:~ fresh_block (p : partition) : i32 =
+    := fresh = am'::index_base 0i32 p::count
+    am'::set_base p::count 0i32 (fresh + 1i32)
+    fresh
+
+:~ smaller_first (hits : list i32) (rest : list i32) : list i32 * list i32 =
+    := hit_count = (listm::length hits : i32)
+    ? hit_count <= listm::length rest ?> hits, rest |: rest, hits
+
 :~ split_into
     (p : partition) (b : i32) (hits : list i32) (rest : list i32) (work : list (i32 * i32))
     : list (i32 * i32)
     =
-    := fresh = am'::index_base 0i32 p::count
-    am'::set_base p::count 0i32 (fresh + 1i32)
-    := hit_count = (listm::length hits : i32)
-    := small, large = ? hit_count <= listm::length rest ?> hits, rest |: rest, hits
+    := fresh = fresh_block p
+    := small, large = smaller_first hits rest
     am'::set_base p::members b large
     am'::set_base p::members fresh small
     move_to p small fresh
@@ -349,20 +361,21 @@
         am'::set_base p::count 0i32 2i32
         hopcroft_refine p (every_class 1i32 0i32 p::width []) 0i32
 
+:= empty_partition (n : i32) (width : i32) : partition =
+    {
+        width = width
+        preds = empty_lists (n * width)
+        block = filled n 0i32
+        members = empty_lists n
+        hits = empty_lists n
+        mark = filled n -1i32
+        count = filled 1i32 1i32
+    }
+
 := hopcroft_partition (d : dfa) : partition =
     := n = state_count d + 1i32
     := sink = n - 1i32
-    := width = (listm::length d::classes : i32)
-    := p : partition =
-        {
-            width = width
-            preds = empty_lists (n * width)
-            block = filled n 0i32
-            members = empty_lists n
-            hits = empty_lists n
-            mark = filled n -1i32
-            count = filled 1i32 1i32
-        }
+    := p = empty_partition n (listm::length d::classes : i32)
     add_rows p sink 0i32 d::rows
     add_sink_loops p sink 0i32
     place_state p sink 0i32

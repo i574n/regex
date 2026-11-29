@@ -8,14 +8,21 @@
 
 :~ continuation (c : u32) (shift : i32) : u32 = 128u32 ||| ((c >>> shift) &&& 63u32)
 
+:~ encode_two (c : u32) : list u32 = [ 192u32 ||| (c >>> 6i32); continuation c 0i32 ]
+
+:~ encode_three (c : u32) : list u32 = [ 224u32 ||| (c >>> 12i32); continuation c 6i32; continuation c 0i32 ]
+
+:~ encode_four (c : u32) : list u32 =
+    [ 240u32 ||| (c >>> 18i32); continuation c 12i32; continuation c 6i32; continuation c 0i32 ]
+
 := encode (c : u32) : list u32 =
     ? c <= 127u32
     ?> [ c ]
     |? c <= 2047u32
-    ?> [ 192u32 ||| (c >>> 6i32); continuation c 0i32 ]
+    ?> encode_two c
     |? c <= 65535u32
-    ?> [ 224u32 ||| (c >>> 12i32); continuation c 6i32; continuation c 0i32 ]
-    |: [ 240u32 ||| (c >>> 18i32); continuation c 12i32; continuation c 6i32; continuation c 0i32 ]
+    ?> encode_three c
+    |: encode_four c
 
 :~ ^ zipped (lows : list u32) (highs : list u32) (acc : sequence) : sequence =
     ?= lows, highs ?|
@@ -27,38 +34,52 @@
     | b :: rest => ? s <= b && e > b ?> Some (s, b, b + 1u32, e) |: boundary_split s e rest
     | [] => None
 
+:~ aligned_split (s : u32) (e : u32) (m : u32) : option (u32 * u32 * u32 * u32) =
+    ? (s &&& m) <> 0u32
+    ?> Some (s, s ||| m, (s ||| m) + 1u32, e)
+    |? (e &&& m) <> m
+    ?> Some (s, e - (e &&& m) - 1u32, e - (e &&& m), e)
+    |: None
+
 :~ ^ bit_split (s : u32) (e : u32) (i : i32) : option (u32 * u32 * u32 * u32) =
     ? i > 3i32
     ?> None
     |:
         := shift = 6i32 * i
-        := m = (1u32 <<< shift) - 1u32
-        ? (s >>> shift) <> (e >>> shift)
-        ?>
-            ? (s &&& m) <> 0u32
-            ?> Some (s, s ||| m, (s ||| m) + 1u32, e)
-            |? (e &&& m) <> m
-            ?> Some (s, e - (e &&& m) - 1u32, e - (e &&& m), e)
-            |: bit_split s e (i + 1i32)
-        |: bit_split s e (i + 1i32)
+        := split = ? (s >>> shift) <> (e >>> shift) ?> aligned_split s e ((1u32 <<< shift) - 1u32) |: None
+        ?= split ?|
+        | Some cut => Some cut
+        | None => bit_split s e (i + 1i32)
+
+:~ split_range (s : u32) (e : u32) : option (u32 * u32 * u32 * u32) =
+    ?= boundary_split s e [ 127u32; 2047u32; 65535u32 ] ?|
+    | Some cut => Some cut
+    | None => ? e <= 127u32 ?> None |: bit_split s e 1i32
+
+:~ leaf_sequence (s : u32) (e : u32) : sequence =
+    ? e <= 127u32 ?> [ { low = s; high = e } ] |: zipped (encode s) (encode e) []
+
+:~ next_halves (s : u32) (e : u32) : option ((u32 * u32) * (u32 * u32)) =
+    ? s <= 57343u32 && e >= 55296u32
+    ?> Some ((s, 55295u32), (57344u32, e))
+    |:
+        ?= split_range s e ?|
+        | Some (a, b, c, d) => Some ((a, b), (c, d))
+        | None => None
+
+:~ next_work (s : u32) (e : u32) (rest : list (u32 * u32)) (acc : list sequence) : list (u32 * u32) * list sequence =
+    ? s > e
+    ?> (rest, acc)
+    |:
+        ?= next_halves s e ?|
+        | Some (low, high) => (low :: high :: rest, acc)
+        | None => (rest, leaf_sequence s e :: acc)
 
 :~ ^ sequences_from (todo : list (u32 * u32)) (acc : list sequence) : list sequence =
     ?= todo ?|
     | (s, e) :: rest =>
-        ? s > e
-        ?> sequences_from rest acc
-        |? s <= 57343u32 && e >= 55296u32
-        ?> sequences_from ((s, 55295u32) :: (57344u32, e) :: rest) acc
-        |:
-            ?= boundary_split s e [ 127u32; 2047u32; 65535u32 ] ?|
-            | Some (a, b, c, d) => sequences_from ((a, b) :: (c, d) :: rest) acc
-            | None =>
-                ? e <= 127u32
-                ?> sequences_from rest ([ { low = s; high = e } ] :: acc)
-                |:
-                    ?= bit_split s e 1i32 ?|
-                    | Some (a, b, c, d) => sequences_from ((a, b) :: (c, d) :: rest) acc
-                    | None => sequences_from rest (zipped (encode s) (encode e) [] :: acc)
+        ?= next_work s e rest acc ?|
+        | next_todo, next_acc => sequences_from next_todo next_acc
     | [] => listm::rev acc
 
 := utf8_sequences (low : u32) (high : u32) : list sequence = sequences_from [ (low, high) ] []
@@ -83,12 +104,14 @@
         := wanted = ? is_surrogate c ?> 0i32 |: 1i32
         coverage_faults seqs (c + step) stop step (? hits (encode c) seqs 0i32 = wanted ?> faults |: faults + 1i32)
 
+:~ below_hits (seqs : list sequence) (low : u32) : i32 = ? low = 0u32 ?> 0i32 |: hits (encode (low - 1u32)) seqs 0i32
+
+:~ above_hits (seqs : list sequence) (high : u32) : i32 =
+    ? high >= 1114111u32 ?> 0i32 |: hits (encode (high + 1u32)) seqs 0i32
+
 := range_faults (low : u32) (high : u32) (step : u32) : i32 =
     := seqs = utf8_sequences low high
-    := inside = coverage_faults seqs low high step 0i32
-    := below = ? low = 0u32 ?> 0i32 |: hits (encode (low - 1u32)) seqs 0i32
-    := above = ? high >= 1114111u32 ?> 0i32 |: hits (encode (high + 1u32)) seqs 0i32
-    inside + below + above
+    coverage_faults seqs low high step 0i32 + below_hits seqs low + above_hits seqs high
 
 := sequence_text (seq : sequence) : list (u32 * u32) = listm::map (\ (r : byte_range) => r::low, r::high) seq
 

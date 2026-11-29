@@ -1,0 +1,8 @@
+:< regex_charset
+:< regex_syntax
+:< regex_certificate
+:< regex_table
+
+:= main () : i32 =
+    export "rx_table_for" table_for
+    0i32

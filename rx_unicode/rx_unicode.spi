@@ -1,0 +1,7 @@
+:< regex_charset
+:< regex_unicode_tables
+:< regex_unicode_properties
+
+:= main () : i32 =
+    export "rx_property_set_of" property_set_of
+    0i32

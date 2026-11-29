@@ -1,0 +1,284 @@
+///- --package . --timeout 900000
+:< regex_charset
+:< regex_syntax
+:< regex_nullable
+:< regex_derivative
+:< regex_unicode_tables
+:< regex_unicode_properties
+:< regex_rust_lex
+:< regex_rust_class
+
+:# regex_rust_parts static =
+    :< testing
+
+:~ seq (a : re) (b : re) : re = seq_pair (a, b)
+
+:~ alt (a : re) (b : re) : re = alt_pair (a, b)
+
+:~ both (a : re) (b : re) : re = both_pair (a, b)
+
+:~ star (a : re) : re = star_one a
+
+:~ repeat (a : re) (low : u32) (up : upper) : re = repeat_of (a, low, up)
+
+:~ optional (a : re) : re = alt_pair (Epsilon, a)
+
+:~ plus (a : re) : re = seq_pair (a, star_one a)
+
+:~ nullable (r : re) : bool = nullable_re r
+
+:~ matches (r : re) (w : list u32) : verdict = matches_on (r, w)
+
+:~ dot (f : rust_flags) : re = ? f.dot_all ?> any_code () |: set (complement (single 10u32))
+
+:~ literal_step (f : rust_flags) (c : u32) (rest : list u32) : rust_step = literal_step_at (f, c, rest)
+
+:~ escape_step (f : rust_flags) (e : escaped) : rust_step =
+    ?= e ?|
+    | EscChar (c, rest) => literal_step f c rest
+    | EscSet (s, rest) => Got (set s, rest, f)
+    | EscStopped why => Stopped why
+
+:~ is_quantifier (c : u32) : bool = c = 63u32 || c = 42u32 || c = 43u32 || c = 123u32
+
+:| count_number =
+    | CountNumber : u32 * list u32
+    | NoCountNumber
+
+:~ ^ count_digits (codes : list u32) (acc : u32) (seen : bool) : count_number =
+    ?= codes ?|
+    | c :: rest =>
+        ? 48u32 <= c && c <= 57u32 && acc < 100000u32
+        ?> count_digits rest (acc * 10u32 + c - 48u32) !+
+        |: ? seen ?> CountNumber (acc, codes) |: NoCountNumber
+    | [] => ? seen ?> CountNumber (acc, []) |: NoCountNumber
+
+:~ lazy_and_lone (f : rust_flags) (r : re) (codes : list u32) : rust_step =
+    := rest = skip_space f (? heads 63u32 codes ?> after_one codes |: codes)
+    ?= rest ?|
+    | c :: _ => ? is_quantifier c ?> Stopped RepeatStacked |: Got (r, rest, f)
+    | [] => Got (r, [], f)
+
+:~ count_close (f : rust_flags) (r : re) (low : u32) (high : upper) (codes : list u32) : rust_step =
+    := ok = ?= high ?| Bounded h => low <= h | Unbounded => !+
+    ? heads 125u32 codes && ok ?> lazy_and_lone f (repeat r low high) (after_one codes) |: Stopped CountInvalid
+
+:~ count_after_comma (f : rust_flags) (r : re) (low : u32) (more : list u32) : rust_step =
+    ? heads 125u32 more
+    ?> count_close f r low Unbounded more
+    |:
+        ?= count_digits more 0u32 !- ?|
+        | CountNumber (high, rest) => count_close f r low (Bounded high) rest
+        | NoCountNumber => Stopped CountInvalid
+
+:~ count_upper (f : rust_flags) (r : re) (low : u32) (codes : list u32) : rust_step =
+    ? heads 125u32 codes
+    ?> count_close f r low (Bounded low) codes
+    |? heads 44u32 codes
+    ?> count_after_comma f r low (after_one codes)
+    |: Stopped CountInvalid
+
+:~ rust_counted (f : rust_flags) (r : re) (codes : list u32) : rust_step =
+    ?= count_digits codes 0u32 !- ?|
+    | CountNumber (low, rest) => count_upper f r low rest
+    | NoCountNumber => Stopped CountInvalid
+
+:~ quantifier_step (f : rust_flags) (r : re) (codes : list u32) : rust_step =
+    ?= codes ?|
+    | c :: more ?& c = 63u32 => lazy_and_lone f (optional r) more
+    | c :: more ?& c = 42u32 => lazy_and_lone f (star r) more
+    | c :: more ?& c = 43u32 => lazy_and_lone f (plus r) more
+    | c :: more ?& c = 123u32 => rust_counted f r more
+    | _ => Got (r, codes, f)
+
+:~ rust_quantify (f : rust_flags) (r : re) (codes : list u32) : rust_step = quantifier_step f r (skip_space f codes)
+
+:~ escaped_anchor (rest : list u32) : anchor =
+    ? heads 65u32 rest
+    ?> StartAnchor (PinnedText, after_one rest)
+    |? heads 122u32 rest
+    ?> EndAnchor (PinnedText, after_one rest)
+    |? heads 98u32 rest
+    ?> WordAnchor (after_one rest)
+    |: NoAnchor
+
+:~ anchor_of (f : rust_flags) (codes : list u32) : anchor =
+    := line = ? f.multi ?> PinnedLine |: PinnedText
+    ?= codes ?|
+    | c :: rest ?& c = 94u32 => StartAnchor (line, rest)
+    | c :: rest ?& c = 36u32 => EndAnchor (line, rest)
+    | c :: rest ?& c = 92u32 => escaped_anchor rest
+    | _ => NoAnchor
+
+:~ any_run () : re = star (any_code ())
+
+:~ left_pad (p : pin) : re =
+    ?= p ?|
+    | Unpinned => any_run ()
+    | PinnedText => Epsilon
+    | PinnedLine => alt Epsilon (seq (any_run ()) (code 10u32))
+    | WordEdge => Epsilon
+    | GluedTo prefix => prefix
+
+:~ right_pad (p : pin) : re =
+    ?= p ?|
+    | Unpinned => any_run ()
+    | PinnedText => Epsilon
+    | PinnedLine => alt Epsilon (seq (code 10u32) (any_run ()))
+    | WordEdge => Epsilon
+    | GluedTo _ => Epsilon
+
+:~ is_glued (p : pin) : bool =
+    ?= p ?|
+    | GluedTo _ => !+
+    | _ => !-
+
+:~ glueable (why : rust_refusal) : bool =
+    ?= why ?|
+    | AnchorInside => !+
+    | WordBoundaryUnsupported => !+
+    | _ => !-
+
+:~ glued_body (codes : list u32) : option (list u32) =
+    := rest = after_one codes
+    ? heads 63u32 rest
+    ?> (? heads 58u32 (after_one rest) ?> Some (after_one (after_one rest)) |: None)
+    |: Some rest
+
+:~ is_word_edge (p : pin) : bool =
+    ?= p ?|
+    | WordEdge => !+
+    | _ => !-
+
+:~ is_unpinned (p : pin) : bool =
+    ?= p ?|
+    | Unpinned => !+
+    | _ => !-
+
+:~ is_text_pin (p : pin) : bool =
+    ?= p ?|
+    | PinnedText => !+
+    | _ => !-
+
+:~ word_set (f : rust_flags) : char_set normal = ? f.uni ?> unicode_word () |: ascii_word ()
+
+:~ ending_in (s : char_set normal) : re = seq (any_run ()) (set s)
+
+:~ starting_with (s : char_set normal) : re = seq (set s) (any_run ())
+
+:~ word_left (word : char_set normal) (r : re) : re =
+    := after_non_word = seq (alt Epsilon (ending_in (complement word))) (both r (starting_with word))
+    := after_word = seq (ending_in word) (both r (starting_with (complement word)))
+    alt after_non_word after_word
+
+:~ word_then_other (word : char_set normal) (prefix : re) (suffix : re) : re =
+    seq (both prefix (ending_in word)) (both suffix (alt Epsilon (starting_with (complement word))))
+
+:~ other_then_word (word : char_set normal) (prefix : re) (suffix : re) : re =
+    seq (both prefix (alt Epsilon (ending_in (complement word)))) (both suffix (starting_with word))
+
+:~ word_between (word : char_set normal) (prefix : re) (suffix : re) : re =
+    alt (word_then_other word prefix suffix) (other_then_word word prefix suffix)
+
+:~ word_right (word : char_set normal) (r : re) : re =
+    := before_non_word = seq (both r (ending_in word)) (alt Epsilon (starting_with (complement word)))
+    := before_word = seq (both r (ending_in (complement word))) (starting_with word)
+    alt before_non_word before_word
+
+:~ rust_ends_branch (codes : list u32) : bool =
+    ?= codes ?|
+    | c :: _ => c = 124u32 || c = 41u32
+    | [] => !+
+
+:| flag_scan =
+    | FlagsSet : rust_flags * list u32
+    | FlagsScoped : rust_flags * list u32
+    | FlagsBad
+    | NotFlags
+
+:~ flag_set_tail (f : rust_flags) (c : u32) (on : bool) : option rust_flags =
+    ? c = 117u32
+    ?> Some { f with uni = on }
+    |? c = 120u32
+    ?> Some { f with verbose = on }
+    |? c = 85u32
+    ?> Some f
+    |: None
+
+:~ flag_set (f : rust_flags) (c : u32) (on : bool) : option rust_flags =
+    ? c = 105u32
+    ?> Some { f with fold = on }
+    |? c = 109u32
+    ?> Some { f with multi = on }
+    |? c = 115u32
+    ?> Some { f with dot_all = on }
+    |: flag_set_tail f c on
+
+:| flag_next =
+    | FlagNext : rust_flags * bool * bool
+    | FlagDone : flag_scan
+
+:~ flag_letter (f : rust_flags) (on : bool) (c : u32) : flag_next =
+    ?= flag_set f c on ?|
+    | Some next => FlagNext (next, on, !+)
+    | None => FlagDone FlagsBad
+
+:~ flag_after (f : rust_flags) (on : bool) (seen : bool) (c : u32) (rest : list u32) : flag_next =
+    ? c = 41u32
+    ?> FlagDone (? seen ?> FlagsSet (f, rest) |: FlagsBad)
+    |? c = 58u32
+    ?> FlagDone (FlagsScoped (f, rest))
+    |? c = 45u32
+    ?> (? on ?> FlagNext (f, !-, seen) |: FlagDone FlagsBad)
+    |: flag_letter f on c
+
+:~ ^ scan_flags (f : rust_flags) (on : bool) (seen : bool) (codes : list u32) : flag_scan =
+    ?= codes ?|
+    | c :: rest =>
+        ?= flag_after f on seen c rest ?|
+        | FlagNext (next, now_on, now_seen) => scan_flags next now_on now_seen rest
+        | FlagDone result => result
+    | [] => FlagsBad
+
+:~ is_flag_start (c : u32) : bool =
+    c = 105u32 || c = 109u32 || c = 115u32 || c = 117u32 || c = 120u32 || c = 85u32 || c = 45u32
+
+:~ flags_at (f : rust_flags) (codes : list u32) : flag_scan =
+    ?= codes ?|
+    | paren :: q :: c :: _ =>
+        ? paren = 40u32 && q = 63u32 && is_flag_start c ?> scan_flags f !+ !- (after_one (after_one codes)) |: NotFlags
+    | _ => NotFlags
+
+:~ ^ skip_name (codes : list u32) : option (list u32) =
+    ?= codes ?|
+    | c :: rest =>
+        ? c = 62u32
+        ?> Some rest
+        |? is_ascii_alnum c || c = 95u32 || c = 46u32 || c = 91u32 || c = 93u32
+        ?> skip_name rest
+        |: None
+    | [] => None
+
+:= rust_quantify_at ((f, r, codes) : rust_flags * re * list u32) : rust_step = rust_quantify f r codes
+
+:= anchor_at ((f, codes) : rust_flags * list u32) : anchor = anchor_of f codes
+
+:= word_left_at ((word, r) : char_set normal * re) : re = word_left word r
+
+:= word_between_at ((word, prefix, suffix) : char_set normal * re * re) : re = word_between word prefix suffix
+
+:= word_right_at ((word, r) : char_set normal * re) : re = word_right word r
+
+:= flags_at_of ((f, codes) : rust_flags * list u32) : flag_scan = flags_at f codes
+
+:= skip_name_of (codes : list u32) : option (list u32) = skip_name codes
+
+:= dot_of (f : rust_flags) : re = dot f
+
+:= left_pad_of (p : pin) : re = left_pad p
+
+:= right_pad_of (p : pin) : re = right_pad p
+
+:= word_set_of (f : rust_flags) : char_set normal = word_set f
+
+:= escape_step_at ((f, e) : rust_flags * escaped) : rust_step = escape_step f e

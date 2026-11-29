@@ -1,0 +1,10 @@
+:< regex_syntax
+:< regex_nullable
+:< regex_derivative
+
+:= main () : i32 =
+    export "rx_ends_in_zero" ends_in_zero
+    export "rx_zero_runs" zero_runs
+    export "rx_fourth_from_end" fourth_from_end
+    export "rx_eighth_from_end" eighth_from_end
+    0i32

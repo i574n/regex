@@ -21,20 +21,20 @@
     | _ => derive_rest c r
 
 :& :~ derive_seq (c : u32) (a : re) (b : re) : re =
-    := first = seq (derive c a) b
-    ? nullable a ?> alt first (derive c b) |: first
+    := first = seq_pair (derive c a, b)
+    ? nullable a ?> alt_pair (first, derive c b) |: first
 
 :& :~ derive_rest (c : u32) (r : re) : re =
     ?= r ?|
-    | Alt (a, b) => alt (derive c a) (derive c b)
-    | And (a, b) => both (derive c a) (derive c b)
+    | Alt (a, b) => alt_pair (derive c a, derive c b)
+    | And (a, b) => both_pair (derive c a, derive c b)
     | _ => derive_unary c r
 
 :& :~ derive_unary (c : u32) (r : re) : re =
     ?= r ?|
-    | Not a => negate (derive c a)
-    | Star a => seq (derive c a) r
-    | Repeat (a, low, up) => seq (derive c a) (repeat a (one_less low) (upper_less up))
+    | Not a => negate_one (derive c a)
+    | Star a => seq_pair (derive c a, r)
+    | Repeat (a, low, up) => seq_pair (derive c a, repeat_of (a, one_less low, upper_less up))
     | _ => Nothing
 
 :~ ^ derive_word (codes : list u32) (r : re) : re =
@@ -43,6 +43,10 @@
     | [] => r
 
 :~ matches (r : re) (codes : list u32) : verdict = verdict_of (nullable (derive_word codes r))
+
+:= derive_at ((c, r) : u32 * re) : re = derive c r
+
+:= matches_on ((r, w) : re * list u32) : verdict = matches r w
 
 :~ ^ zeros (n : u32) (tail : list u32) : list u32 = ? n = 0u32 ?> tail |: zeros (n - 1u32) (48u32 :: tail)
 
@@ -53,6 +57,8 @@
 := ends_in_zero () : re = seq (star (bit ())) (zero ())
 
 := fourth_from_end () : re = seq (star (bit ())) (seq (one ()) (repeat (bit ()) 3u32 (Bounded 3u32)))
+
+:= eighth_from_end () : re = seq (star (bit ())) (seq (one ()) (repeat (bit ()) 7u32 (Bounded 7u32)))
 
 := remainder_holds (r : re) (c : u32) (rest : list u32) : bool = matches r (c :: rest) = matches (derive c r) rest
 

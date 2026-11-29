@@ -2,6 +2,9 @@
 :< regex_charset
 :< regex_syntax
 :< regex_certificate
+:< regex_rust_lex
+:< regex_rust_class
+:< regex_rust_parts
 :< regex_rust
 :< sm'_operators
 
@@ -9,7 +12,18 @@
     :< testing
 
 :~ hex_char (d : u32) : string =
-    ? d = 10u32 ?> "a" |? d = 11u32 ?> "b" |? d = 12u32 ?> "c" |? d = 13u32 ?> "d" |? d = 14u32 ?> "e" |? d = 15u32 ?> "f"
+    ? d = 10u32
+    ?> "a"
+    |? d = 11u32
+    ?> "b"
+    |? d = 12u32
+    ?> "c"
+    |? d = 13u32
+    ?> "d"
+    |? d = 14u32
+    ?> "e"
+    |? d = 15u32
+    ?> "f"
     |: sm'::obj_to_string d
 
 :~ ^ hex_of (n : u32) (acc : string) : string =
@@ -18,7 +32,10 @@
 
 :~ code_text (c : u32) : string = "\\x{" ++# hex_of c "" ++# "}"
 
-:~ range_text (r : code_range) : string = ? r::low = r::high ?> code_text r::low |: code_text r::low ++# "-" ++# code_text r::high
+:~ range_text (r : code_range) : string =
+    ? r::low = r::high
+    ?> code_text r::low
+    |: code_text r::low ++# "-" ++# code_text r::high
 
 :~ class_text (s : char_set normal) : string =
     "[" ++# (ranges_of s |> listm::fold (\ (acc : string) (r : code_range) => acc ++# range_text r) "") ++# "]"
@@ -28,29 +45,42 @@
     | Bounded n => sm'::obj_to_string n
     | Unbounded => ""
 
-:~ ^ print_body (r : re) : option string =
+:~ both_of (x : option string) (y : option string) (make : string -> string -> string) : option string =
+    ?= x, y ?|
+    | (Some a), (Some b) => Some (make a b)
+    | _ => None
+
+:~ one_of (x : option string) (make : string -> string) : option string =
+    ?= x ?|
+    | Some t => Some (make t)
+    | None => None
+
+:~ repeat_text (low : u32) (up : upper) (t : string) : string =
+    "(?:" ++# t ++# "){" ++# sm'::obj_to_string low ++# "," ++# upper_text up ++# "}"
+
+:~ seq_text (x : string) (y : string) : string = "(?:" ++# x ++# ")(?:" ++# y ++# ")"
+
+:~ alt_text (x : string) (y : string) : string = "(?:" ++# x ++# "|" ++# y ++# ")"
+
+:~ star_text (t : string) : string = "(?:" ++# t ++# ")*"
+
+:~ print_leaf (r : re) : option string =
     ?= r ?|
-    | Nothing => None
     | Epsilon => Some "(?:)"
     | Set s => Some (class_text s)
-    | Seq (a, b) =>
-        ?= print_body a, print_body b ?|
-        | (Some x), (Some y) => Some ("(?:" ++# x ++# ")(?:" ++# y ++# ")")
-        | _ => None
-    | Alt (a, b) =>
-        ?= print_body a, print_body b ?|
-        | (Some x), (Some y) => Some ("(?:" ++# x ++# "|" ++# y ++# ")")
-        | _ => None
-    | And _ => None
-    | Not _ => None
-    | Star x =>
-        ?= print_body x ?|
-        | Some t => Some ("(?:" ++# t ++# ")*")
-        | None => None
-    | Repeat (x, low, up) =>
-        ?= print_body x ?|
-        | Some t => Some ("(?:" ++# t ++# "){" ++# sm'::obj_to_string low ++# "," ++# upper_text up ++# "}")
-        | None => None
+    | _ => None
+
+:~ ^ print_body (r : re) : option string =
+    ?= r ?|
+    | Seq (a, b) => both_of (print_body a) (print_body b) seq_text
+    | Alt (a, b) => both_of (print_body a) (print_body b) alt_text
+    | _ => print_unary r
+
+:& :~ print_unary (r : re) : option string =
+    ?= r ?|
+    | Star x => one_of (print_body x) star_text
+    | Repeat (x, low, up) => one_of (print_body x) (repeat_text low up)
+    | _ => print_leaf r
 
 := print_rust (r : re) : option string =
     ?= print_body r ?|
@@ -72,17 +102,23 @@
 
 :~ same_text (a : string) (b : string) : bool = a = b
 
-:~ printable_res () : list re =
+:~ printable_plain () : list re =
     [
         code 97u32
         seq (code 97u32) (code 98u32)
         alt (seq (code 97u32) (code 98u32)) (code 99u32)
         star (alt (code 48u32) (code 49u32))
+    ]
+
+:~ printable_ranged () : list re =
+    [
         repeat (code 120u32) 2u32 (Bounded 4u32)
         repeat (set (of_ranges [ range 97u32 122u32 ])) 1u32 Unbounded
         set (of_ranges [ range 48u32 57u32; range 97u32 102u32 ])
         seq (star (set (of_ranges [ range 945u32 969u32 ]))) (code 955u32)
     ]
+
+:~ printable_res () : list re = listm::concat [ printable_plain (); printable_ranged () ]
 
 :~ rust_texts () : list string = [ "a{2,3}"; "ab|cd"; "[0-9]+"; "x*y" ]
 
@@ -91,13 +127,29 @@
     | Some _ => !-
     | None => !+
 
+:~ retraction_laws () : bool =
+    round_trip::laws_hold
+        (round_trip::Retraction round_trip::ThereAndBack)
+        same_language
+        same_text
+        printed
+        parsed
+        (printable_res ())
+        (rust_texts ())
+
+:~ retraction_tight () : bool =
+    round_trip::tight
+        (round_trip::Retraction round_trip::ThereAndBack)
+        same_language
+        same_text
+        printed
+        parsed
+        (printable_res ())
+        (rust_texts ())
+
 ///> rust
 :# printing_then_parsing_keeps_the_language_so_the_pair_is_a_retraction =
-    (
-        round_trip::laws_hold (round_trip::Retraction round_trip::ThereAndBack) same_language same_text printed parsed (printable_res ()) (rust_texts ()),
-        round_trip::tight (round_trip::Retraction round_trip::ThereAndBack) same_language same_text printed parsed (printable_res ()) (rust_texts ())
-    )
-    |> _assert_eq (!+, !+)
+    (retraction_laws (), retraction_tight ()) |> _assert_eq (!+, !+)
 
 ///> rust
 :# the_printer_writes_anchored_hex_classes =
@@ -109,8 +161,18 @@
     (is_none (print_rust (both (code 97u32) (code 98u32))), is_none (print_rust (negate (code 97u32))))
     |> _assert_eq (!+, !+)
 
+:~ unanchored (t : string) : re = parsed (sm'::replace "^" "" (sm'::replace "$" "" t))
+
+:~ unanchored_laws () : bool =
+    round_trip::laws_hold
+        (round_trip::Retraction round_trip::ThereAndBack)
+        same_language
+        same_text
+        printed
+        unanchored
+        (printable_res ())
+        (rust_texts ())
+
 ///> rust
 :# a_parser_that_drops_the_anchors_breaks_the_declared_law =
-    := unanchored = \ (t : string) => parsed (sm'::replace "^" "" (sm'::replace "$" "" t))
-    round_trip::laws_hold (round_trip::Retraction round_trip::ThereAndBack) same_language same_text printed unanchored (printable_res ()) (rust_texts ())
-    |> _assert_eq !-
+    unanchored_laws () |> _assert_eq !-

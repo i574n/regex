@@ -1,0 +1,11 @@
+:< regex_dfa
+:< regex_minimal
+
+:= size_same (s : size) : size = s
+
+:= main () : i32 =
+    export "rx_minimal_size" minimal_size
+    export "rx_minimize" minimize
+    export "rx_size_same" size_same
+    export "rx_minimize_dfa" minimize_dfa
+    0i32

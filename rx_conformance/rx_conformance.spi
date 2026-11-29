@@ -1,3 +1,6 @@
+:< regex_rust_lex
+:< regex_rust_class
+:< regex_rust_parts
 :< regex_rust
 :< regex_rust_agreement
 :< sm'_operators
@@ -21,7 +24,7 @@
     | HexInvalid => "invalid hex scalar"
 
 :~ outcome_text (pattern : string) : string =
-    ?= rust_refusal_of pattern ?|
+    ?= refusal_of_pattern pattern ?|
     | None => "parsed exactly; agrees with the regex crate on the seeded corpus"
     | Some r => "refused: " ++# refusal_name r
 

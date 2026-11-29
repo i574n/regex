@@ -549,15 +549,19 @@
 := hebrew_highs () : string =
     "1479,1514,1524,64310,64316,64318,64321,64324,64335"
 
+:~ key_char (u : u32) : option u32 =
+    ? u = 32u32 || u = 95u32 || u = 45u32
+    ?> None
+    |? 65u32 <= u && u <= 90u32
+    ?> Some (u + 32u32)
+    |: Some u
+
 :~ ^ key_from (codes : list i32) (acc : list u32) : list u32 =
     ?= codes ?|
     | c :: rest =>
-        := u : u32 = conv c
-        ? u = 32u32 || u = 95u32 || u = 45u32
-        ?> key_from rest acc
-        |? 65u32 <= u && u <= 90u32
-        ?> key_from rest ((u + 32u32) :: acc)
-        |: key_from rest (u :: acc)
+        ?= key_char (conv c) ?|
+        | Some k => key_from rest (k :: acc)
+        | None => key_from rest acc
     | [] => listm::rev acc
 
 :~ key_of (s : string) : list u32 = key_from (unicode::code_points s) []
@@ -567,53 +571,79 @@
 :~ named (key : list u32) (names : list string) : bool =
     names |> listm::fold (\ (hit : bool) (n : string) => hit || key = key_of n) !-
 
-:~ category_table (key : list u32) : option (string * string) =
-    ? named key [ "l"; "letter" ]
-    ?> Some (letter_lows (), letter_highs ())
-    |? named key [ "lu"; "uppercaseletter" ]
-    ?> Some (uppercase_letter_lows (), uppercase_letter_highs ())
-    |? named key [ "ll"; "lowercaseletter" ]
-    ?> Some (lowercase_letter_lows (), lowercase_letter_highs ())
-    |? named key [ "lt"; "titlecaseletter" ]
-    ?> Some (titlecase_letter_lows (), titlecase_letter_highs ())
-    |? named key [ "lm"; "modifierletter" ]
-    ?> Some (modifier_letter_lows (), modifier_letter_highs ())
-    |? named key [ "lo"; "otherletter" ]
-    ?> Some (other_letter_lows (), other_letter_highs ())
-    |? named key [ "m"; "mark"; "combiningmark" ]
-    ?> Some (mark_lows (), mark_highs ())
-    |? named key [ "n"; "number" ]
-    ?> Some (number_lows (), number_highs ())
-    |? named key [ "nd"; "decimalnumber"; "digit" ]
-    ?> Some (decimal_number_lows (), decimal_number_highs ())
-    |? named key [ "nl"; "letternumber" ]
-    ?> Some (letter_number_lows (), letter_number_highs ())
-    |? named key [ "no"; "othernumber" ]
-    ?> Some (other_number_lows (), other_number_highs ())
-    |? named key [ "p"; "punctuation"; "punct" ]
-    ?> Some (punctuation_lows (), punctuation_highs ())
-    |? named key [ "s"; "symbol" ]
-    ?> Some (symbol_lows (), symbol_highs ())
-    |? named key [ "z"; "separator" ]
-    ?> Some (separator_lows (), separator_highs ())
-    |? named key [ "cc"; "control"; "cntrl" ]
-    ?> Some ("0,127", "31,159")
-    |: None
+:| prop_table =
+    | PLetter | PUppercaseLetter | PLowercaseLetter | PTitlecaseLetter | PModifierLetter | POtherLetter
+    | PMark | PNumber | PDecimalNumber | PLetterNumber | POtherNumber | PPunctuation | PSymbol | PSeparator | PControl
+    | PLatin | PGreek | PCyrillic | PHan | PArabic | PHebrew
 
-:~ script_table (key : list u32) : option (string * string) =
-    ? named key [ "latin"; "latn" ]
-    ?> Some (latin_lows (), latin_highs ())
-    |? named key [ "greek"; "grek" ]
-    ?> Some (greek_lows (), greek_highs ())
-    |? named key [ "cyrillic"; "cyrl" ]
-    ?> Some (cyrillic_lows (), cyrillic_highs ())
-    |? named key [ "han"; "hani" ]
-    ?> Some (han_lows (), han_highs ())
-    |? named key [ "arabic"; "arab" ]
-    ?> Some (arabic_lows (), arabic_highs ())
-    |? named key [ "hebrew"; "hebr" ]
-    ?> Some (hebrew_lows (), hebrew_highs ())
-    |: None
+:== table_row = { names : list string; table : prop_table }
+
+:~ category_rows () : list table_row =
+    [
+        { names = [ "l"; "letter" ]; table = PLetter }
+        { names = [ "lu"; "uppercaseletter" ]; table = PUppercaseLetter }
+        { names = [ "ll"; "lowercaseletter" ]; table = PLowercaseLetter }
+        { names = [ "lt"; "titlecaseletter" ]; table = PTitlecaseLetter }
+        { names = [ "lm"; "modifierletter" ]; table = PModifierLetter }
+        { names = [ "lo"; "otherletter" ]; table = POtherLetter }
+        { names = [ "m"; "mark"; "combiningmark" ]; table = PMark }
+        { names = [ "n"; "number" ]; table = PNumber }
+        { names = [ "nd"; "decimalnumber"; "digit" ]; table = PDecimalNumber }
+        { names = [ "nl"; "letternumber" ]; table = PLetterNumber }
+        { names = [ "no"; "othernumber" ]; table = POtherNumber }
+        { names = [ "p"; "punctuation"; "punct" ]; table = PPunctuation }
+        { names = [ "s"; "symbol" ]; table = PSymbol }
+        { names = [ "z"; "separator" ]; table = PSeparator }
+        { names = [ "cc"; "control"; "cntrl" ]; table = PControl }
+    ]
+
+:~ script_rows () : list table_row =
+    [
+        { names = [ "latin"; "latn" ]; table = PLatin }
+        { names = [ "greek"; "grek" ]; table = PGreek }
+        { names = [ "cyrillic"; "cyrl" ]; table = PCyrillic }
+        { names = [ "han"; "hani" ]; table = PHan }
+        { names = [ "arabic"; "arab" ]; table = PArabic }
+        { names = [ "hebrew"; "hebr" ]; table = PHebrew }
+    ]
+
+:~ table_ranges (t : prop_table) : string * string =
+    ?= t ?|
+    | PLetter => letter_lows (), letter_highs ()
+    | PUppercaseLetter => uppercase_letter_lows (), uppercase_letter_highs ()
+    | PLowercaseLetter => lowercase_letter_lows (), lowercase_letter_highs ()
+    | PTitlecaseLetter => titlecase_letter_lows (), titlecase_letter_highs ()
+    | PModifierLetter => modifier_letter_lows (), modifier_letter_highs ()
+    | POtherLetter => other_letter_lows (), other_letter_highs ()
+    | PMark => mark_lows (), mark_highs ()
+    | PNumber => number_lows (), number_highs ()
+    | PDecimalNumber => decimal_number_lows (), decimal_number_highs ()
+    | PLetterNumber => letter_number_lows (), letter_number_highs ()
+    | POtherNumber => other_number_lows (), other_number_highs ()
+    | PPunctuation => punctuation_lows (), punctuation_highs ()
+    | PSymbol => symbol_lows (), symbol_highs ()
+    | PSeparator => separator_lows (), separator_highs ()
+    | PControl => "0,127", "31,159"
+    | PLatin => latin_lows (), latin_highs ()
+    | PGreek => greek_lows (), greek_highs ()
+    | PCyrillic => cyrillic_lows (), cyrillic_highs ()
+    | PHan => han_lows (), han_highs ()
+    | PArabic => arabic_lows (), arabic_highs ()
+    | PHebrew => hebrew_lows (), hebrew_highs ()
+
+:~ ^ find_row (key : list u32) (rows : list table_row) : option prop_table =
+    ?= rows ?|
+    | r :: rest => ? named key r::names ?> Some r::table |: find_row key rest
+    | [] => None
+
+:~ found_ranges (found : option prop_table) : option (string * string) =
+    ?= found ?|
+    | Some t => Some (table_ranges t)
+    | None => None
+
+:~ category_table (key : list u32) : option (string * string) = found_ranges (find_row key (category_rows ()))
+
+:~ script_table (key : list u32) : option (string * string) = found_ranges (find_row key (script_rows ()))
 
 :~ either_table (key : list u32) : option (string * string) =
     ?= category_table key ?|
@@ -632,14 +662,17 @@
     ?> script_table value
     |: None
 
+:~ found_table (name : list u32) : option (string * string) =
+    ?= split_at_equals name [] ?|
+    | Some (prefix, value) => prefixed_table (loose_key prefix) (loose_key value)
+    | None => either_table (loose_key name)
+
 :~ property_set (name : list u32) : option (char_set normal) =
-    := found =
-        ?= split_at_equals name [] ?|
-        | Some (prefix, value) => prefixed_table (loose_key prefix) (loose_key value)
-        | None => either_table (loose_key name)
-    ?= found ?|
+    ?= found_table name ?|
     | Some (lows, highs) => Some (table_set lows highs)
     | None => None
+
+:= property_set_of (name : list u32) : option (char_set normal) = property_set name
 
 :~ property_size (name : string) : i32 =
     ?= property_set (key_of name) ?|

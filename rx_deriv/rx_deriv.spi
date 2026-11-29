@@ -1,0 +1,11 @@
+:< regex_syntax
+:< regex_nullable
+:< regex_derivative
+:< regex_language
+
+:= main () : i32 =
+    export "rx_derive_at" derive_at
+    export "rx_nullable_re" nullable_re
+    export "rx_matches_on" matches_on
+    export "rx_language_answer_on" language_answer_on
+    0i32

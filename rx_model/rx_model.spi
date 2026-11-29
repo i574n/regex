@@ -1,0 +1,20 @@
+:< regex_charset
+:< regex_syntax
+
+:= re_same (r : re) : re = r
+
+:= normal_same (c : char_set normal) : char_set normal = c
+
+:= main () : i32 =
+    export "rx_re_same" re_same
+    export "rx_normal_same" normal_same
+    export "rx_same_re_pair" same_re_pair
+    export "rx_order_pair" order_pair
+    export "rx_seq_pair" seq_pair
+    export "rx_alt_pair" alt_pair
+    export "rx_both_pair" both_pair
+    export "rx_negate_one" negate_one
+    export "rx_star_one" star_one
+    export "rx_repeat_of" repeat_of
+    export "rx_insert_leaf_into" insert_leaf_into
+    0i32

@@ -1,0 +1,8 @@
+:< regex_charset
+:< regex_syntax
+:< regex_bytes
+
+:= main () : i32 =
+    export "rx_to_bytes_of" to_bytes_of
+    export "rx_utf8_word" utf8_word
+    0i32

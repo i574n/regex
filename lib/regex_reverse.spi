@@ -1,0 +1,140 @@
+///- --package .
+:< regex_charset
+:< regex_syntax
+:< regex_nullable
+:< regex_derivative
+
+:# regex_reverse static =
+    :< testing
+
+:~ ^ reverse (r : re) : re =
+    ?= r ?|
+    | Nothing => Nothing
+    | Epsilon => Epsilon
+    | Set s => Set s
+    | Seq (a, b) => Seq (reverse b, reverse a)
+    | Alt (a, b) => Alt (reverse a, reverse b)
+    | And (a, b) => And (reverse a, reverse b)
+    | Not a => Not (reverse a)
+    | Star a => Star (reverse a)
+    | Repeat (a, n, u) => Repeat (reverse a, n, u)
+
+:= matches_reversed (r : re) (codes : list u32) : verdict = matches (reverse r) (listm::rev codes)
+
+:~ ^ starts_from (state : re) (back : list u32) (at : i32) (acc : list i32) : list i32 =
+    := here = ? nullable state ?> at :: acc |: acc
+    ?= back ?|
+    | c :: rest => starts_from (derive c state) rest (at - 1i32) here
+    | [] => here
+
+:~ ^ taken (n : i32) (xs : list u32) : list u32 =
+    ? n <= 0i32
+    ?> []
+    |:
+        ?= xs ?|
+        | x :: rest => x :: taken (n - 1i32) rest
+        | [] => []
+
+:~ ^ dropped (n : i32) (xs : list u32) : list u32 =
+    ? n <= 0i32
+    ?> xs
+    |:
+        ?= xs ?|
+        | _ :: rest => dropped (n - 1i32) rest
+        | [] => []
+
+:~ between (s : i32) (e : i32) (xs : list u32) : list u32 = taken (e - s) (dropped s xs)
+
+:= starts_ending_at (r : re) (codes : list u32) (stop : i32) : list i32 =
+    starts_from (reverse r) (listm::rev (taken stop codes)) stop []
+
+:= leftmost_start (r : re) (codes : list u32) (stop : i32) : option i32 =
+    ?= starts_ending_at r codes stop ?|
+    | s :: _ => Some s
+    | [] => None
+
+:~ ^ first_end (state : re) (rest : list u32) (at : i32) : option i32 =
+    ? nullable state
+    ?> Some at
+    |:
+        ?= rest ?|
+        | c :: more => first_end (derive c state) more (at + 1i32)
+        | [] => None
+
+:~ ^ last_end (state : re) (rest : list u32) (at : i32) (best : option i32) : option i32 =
+    := best2 = ? nullable state ?> Some at |: best
+    ?= rest ?|
+    | c :: more => last_end (derive c state) more (at + 1i32) best2
+    | [] => best2
+
+:= longest_end (r : re) (codes : list u32) (start : i32) : option i32 = last_end r (dropped start codes) start None
+
+:~ ^ spans_from (r : re) (codes : list u32) (from : i32) (len : i32) (acc : list (i32 * i32)) : list (i32 * i32) =
+    ? from > len
+    ?> listm::rev acc
+    |:
+        := tail = dropped from codes
+        ?= first_end (seq (star (any_code ())) r) tail from ?|
+        | None => listm::rev acc
+        | Some e =>
+            ?= leftmost_start r tail (e - from), longest_end r codes from ?|
+            | Some s, _ =>
+                := start = s + from
+                := stop = longest_end r codes start |> optionm'::default_value e
+                spans_from r codes (? stop = start ?> stop + 1i32 |: stop) len ((start, stop) :: acc)
+            | None, _ => listm::rev acc
+
+:= spans (r : re) (codes : list u32) : list (i32 * i32) = spans_from r codes 0i32 (listm::length codes) []///> rust
+///> gleam
+:# reversing_twice_gives_back_the_same_expression =
+    (
+        same_re (reverse (reverse (fourth_from_end ()))) (fourth_from_end ()),
+        same_re (reverse (reverse (zero_runs ()))) (zero_runs ())
+    )
+    |> _assert_eq (!+, !+)
+
+///> rust
+///> gleam
+:# the_fourth_symbol_from_the_end_becomes_the_fourth_from_the_start =
+    (
+        matches_reversed (fourth_from_end ()) [ 49u32; 48u32; 48u32; 48u32 ],
+        matches_reversed (fourth_from_end ()) [ 49u32; 48u32; 48u32; 49u32; 48u32 ],
+        matches (reverse (fourth_from_end ())) [ 48u32; 48u32; 48u32; 49u32; 48u32; 48u32 ]
+    )
+    |> _assert_eq (Accepted, Rejected, Accepted)
+
+///> rust
+///> gleam
+:# a_reversed_pattern_accepts_exactly_the_reversed_words =
+    := ~n = 9u32
+    (matches_reversed (zero_runs ()) (zeros_then_one n), matches_reversed (zero_runs ()) (zeros n []))
+    |> _assert_eq (Accepted, Rejected)
+
+///> rust
+///> gleam
+:# intersection_and_complement_reverse_like_their_parts =
+    := r = both (star (bit ())) (negate (ends_in_zero ()))
+    (matches_reversed r [ 48u32; 49u32 ], matches_reversed r [ 49u32; 48u32 ], matches_reversed r [])
+    |> _assert_eq (Accepted, Rejected, Accepted)
+
+///> rust
+///> gleam
+:# every_start_found_from_an_end_matches_and_no_other_start_does =
+    := ~w = [ 49u32; 48u32; 49u32; 48u32; 48u32 ]
+    := r = seq (star (bit ())) (seq (one ()) (zero ()))
+    := direct = listm'::filter (\ (s : i32) => matches r (between s 4i32 w) = Accepted) [ 0i32; 1i32; 2i32; 3i32; 4i32 ]
+    (starts_ending_at r w 4i32, direct, leftmost_start r w 4i32, leftmost_start r w 3i32)
+    |> _assert_eq ([ 0i32; 1i32; 2i32 ], [ 0i32; 1i32; 2i32 ], Some 0i32, None)
+
+///> rust
+///> gleam
+:# a_pattern_that_accepts_the_empty_word_starts_at_its_own_end_too =
+    := ~w = [ 48u32; 49u32; 48u32 ]
+    starts_ending_at (star (bit ())) w 3i32 |> _assert_eq [ 0i32; 1i32; 2i32; 3i32 ]
+
+///> rust
+///> gleam
+:# spans_are_leftmost_longest_and_do_not_overlap =
+    := ~w = [ 49u32; 48u32; 49u32; 48u32; 48u32; 49u32; 48u32 ]
+    (spans (seq (one ()) (zero ())) w, spans (seq (star (bit ())) (seq (one ()) (zero ()))) w, spans (seq (one ()) (one ())) w)
+    |> _assert_eq ([ (0i32, 2i32); (2i32, 4i32); (5i32, 7i32) ], [ (0i32, 7i32) ], [])

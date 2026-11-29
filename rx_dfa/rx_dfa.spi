@@ -1,0 +1,14 @@
+:< regex_dfa
+
+:= built_same (b : built) : built = b
+
+:= dfa_same (d : dfa) : dfa = d
+
+:= main () : i32 =
+    export "rx_build" build
+    export "rx_built_run_on" built_run_on
+    export "rx_state_count" state_count
+    export "rx_size_of" size_of
+    export "rx_built_same" built_same
+    export "rx_dfa_same" dfa_same
+    0i32

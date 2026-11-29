@@ -13,4 +13,12 @@ name = "rx_external"
 path = "rx_external.rs"
 
 [dependencies]
-rx_external_parts = { path = "rx_external_parts" }
+rx_agree = { workspace = true }
+rx_cert = { workspace = true }
+rx_min = { workspace = true }
+rx_dfa = { workspace = true }
+rx_deriv = { workspace = true }
+rx_unicode = { workspace = true }
+rx_fixtures = { workspace = true }
+rx_model = { workspace = true }
+rx_workloads = { workspace = true }

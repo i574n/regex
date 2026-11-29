@@ -1,5 +1,8 @@
 ///- --package . --timeout 900000
 :< regex_derivative
+:< regex_rust_lex
+:< regex_rust_class
+:< regex_rust_parts
 :< regex_rust
 :< sm'_operators
 
@@ -76,14 +79,18 @@
     | a :: b :: c :: _ => [ a; b; c ]
     | _ => xs
 
+:~ unparsed_of (patterns : list string) : list string =
+    patterns |> listm::fold (\ (acc : list string) (p : string) => ? parses_here p ?> acc |: p :: acc) []
+
+:~ first_wrong_of (wrong : list (string * string)) : list string =
+    wrong |> listm::fold (\ (acc : list string) ((p, _) : string * string) => p :: acc) [] |> first_three
+
+:~ agreement_report (seed : u64) : list string * list string * i32 * i32 =
+    := patterns = agreement_patterns ()
+    := wrong, checked = disagreements patterns (corpus seed 240i32)
+    (unparsed_of patterns, first_wrong_of wrong, (listm::length wrong : i32), checked)
+
 ///> rust -d regex=1
 :# every_accepted_pattern_agrees_with_the_regex_crate_on_a_seeded_corpus =
     := ~seed = 20261113u64
-    := patterns = agreement_patterns ()
-    := texts = corpus seed 240i32
-    := unparsed = patterns |> listm::fold (\ (acc : list string) (p : string) => ? parses_here p ?> acc |: p :: acc) []
-    := wrong, checked = disagreements patterns texts
-    := first_wrong =
-        wrong |> listm::fold (\ (acc : list string) ((p, _) : string * string) => p :: acc) [] |> first_three
-    (unparsed, first_wrong, (listm::length wrong : i32), checked)
-    |> _assert_eq ([], [], 0i32, 7920i32)
+    agreement_report seed |> _assert_eq ([], [], 0i32, 7920i32)

@@ -1,16 +1,42 @@
 [workspace]
 resolver = "3"
-members = ["bench", "rx_external", "rx_crate", "ssv_video", "rx_lazy", "rx_emit", "rx_facts", "rx_conformance"]
+members = ["bench", "rx_model", "rx_fixtures", "rx_unicode", "rx_deriv", "rx_dfa", "rx_min", "rx_cert", "rx_agree", "rx_workloads", "rx_external", "rx_crate", "ssv_video", "rx_lazy", "rx_emit", "rx_facts", "rx_conformance", "rx_bytes", "rx_table", "rx_dense", "rx_rust_lex", "rx_rust_fold", "rx_rust_class", "rx_rust_parts", "rx_rust_word", "rx_rust", "rx_ssv_graph", "rx_ssv_layout", "rx_ssv_frame", "rx_hopcroft", "rx_bench_ext", "rx_bench_core", "rx_bench_extra", "rx_bench_fuzz"]
 
 [workspace.dependencies]
 regex = "1.10"
 regex-automata = "0.4"
+rx_model = { path = "rx_model" }
+rx_workloads = { path = "rx_workloads" }
+rx_fixtures = { path = "rx_fixtures" }
+rx_unicode = { path = "rx_unicode" }
+rx_deriv = { path = "rx_deriv" }
+rx_dfa = { path = "rx_dfa" }
+rx_min = { path = "rx_min" }
+rx_cert = { path = "rx_cert" }
+rx_agree = { path = "rx_agree" }
 rx_external = { path = "rx_external" }
 rx_crate = { path = "rx_crate" }
 rx_lazy = { path = "rx_lazy" }
 rx_emit = { path = "rx_emit" }
 rx_facts = { path = "rx_facts" }
 rx_conformance = { path = "rx_conformance" }
+rx_bytes = { path = "rx_bytes" }
+rx_table = { path = "rx_table" }
+rx_dense = { path = "rx_dense" }
+rx_rust_lex = { path = "rx_rust_lex" }
+rx_rust_fold = { path = "rx_rust_fold" }
+rx_rust_class = { path = "rx_rust_class" }
+rx_rust_parts = { path = "rx_rust_parts" }
+rx_rust_word = { path = "rx_rust_word" }
+rx_rust = { path = "rx_rust" }
+rx_ssv_graph = { path = "rx_ssv_graph" }
+rx_ssv_layout = { path = "rx_ssv_layout" }
+rx_ssv_frame = { path = "rx_ssv_frame" }
+rx_hopcroft = { path = "rx_hopcroft" }
+rx_bench_ext = { path = "rx_bench_ext" }
+rx_bench_core = { path = "rx_bench_core" }
+rx_bench_extra = { path = "rx_bench_extra" }
+rx_bench_fuzz = { path = "rx_bench_fuzz" }
 
 [profile.release]
 codegen-units = 16

@@ -1,0 +1,6 @@
+:< regex_dfa
+:< regex_minimal
+
+:= main () : i32 =
+    export "rx_hopcroft_states" hopcroft_states
+    0i32

@@ -1,0 +1,16 @@
+[package]
+name = "rx_fixtures"
+version = "0.0.1"
+edition = "2024"
+license-file = "../../LICENSE"
+
+[package.metadata.spiral]
+entry = "rx_fixtures.spi"
+output = "rx_fixtures.rs"
+
+[lib]
+name = "rx_fixtures"
+path = "rx_fixtures.rs"
+
+[dependencies]
+rx_model = { workspace = true }

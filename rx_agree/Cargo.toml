@@ -1,0 +1,22 @@
+[package]
+name = "rx_agree"
+version = "0.0.1"
+edition = "2024"
+license-file = "../../LICENSE"
+
+[package.metadata.spiral]
+entry = "rx_agree.spi"
+output = "rx_agree.rs"
+
+[lib]
+name = "rx_agree"
+path = "rx_agree.rs"
+
+[dependencies]
+rx_cert = { workspace = true }
+rx_min = { workspace = true }
+rx_dfa = { workspace = true }
+rx_deriv = { workspace = true }
+rx_unicode = { workspace = true }
+rx_fixtures = { workspace = true }
+rx_model = { workspace = true }

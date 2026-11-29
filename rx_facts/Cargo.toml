@@ -13,4 +13,12 @@ name = "rx_facts"
 path = "rx_facts.rs"
 
 [dependencies]
-rx_facts_parts = { path = "rx_facts_parts" }
+rx_workloads = { workspace = true }
+rx_agree = { workspace = true }
+rx_cert = { workspace = true }
+rx_min = { workspace = true }
+rx_dfa = { workspace = true }
+rx_deriv = { workspace = true }
+rx_unicode = { workspace = true }
+rx_fixtures = { workspace = true }
+rx_model = { workspace = true }

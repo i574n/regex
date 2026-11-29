@@ -15,4 +15,3 @@ path = "rx_crate.rs"
 [dependencies]
 regex = { workspace = true }
 regex-automata = { workspace = true }
-rx_crate_parts = { path = "rx_crate_parts" }

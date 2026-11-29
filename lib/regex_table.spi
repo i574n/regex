@@ -11,6 +11,8 @@
 :# regex_table static =
     :< testing
 
+:~ to_bytes (r : re) : re = to_bytes_of r
+
 :== table =
     {
         width : i32
@@ -241,7 +243,7 @@
     (table_run_bytes t (byte_map_of t) (array_of_bytes [ 48u32; 255u32; 48u32 ]), table_run_bytes t (byte_map_of t) (array_of_bytes [ 49u32; 48u32 ]))
     |> _assert_eq (Rejected, Accepted)
 
-:== dense = { width : i32; dead : i32; start : i32; limit : i32; classes : array_base i32; next : array_base i32 }
+:== dense = { width : i32; dead : i32; start : i32; limit : i32; classes : am'::frozen i32; next : am'::frozen i32 }
 
 :~ ^ count_accepting (t : table) (s : i32) (n : i32) : i32 =
     ? s >= t::dead ?> n |: count_accepting t (s + 1i32) (? am'::index_base s t::accepting ?> n + 1i32 |: n)
@@ -262,31 +264,42 @@
     am'::set_base ids t::dead t::dead
     ids
 
+:~ dense_slot (t : table) (ids : array_base i32) (at : i32) : i32 =
+    := s = at / t::width
+    am'::index_base s ids * t::width + (at - s * t::width)
+
+:~ dense_target (t : table) (ids : array_base i32) (at : i32) : i32 =
+    am'::index_base (am'::index_base at t::next) ids * t::width
+
 :~ ^ fill_dense (t : table) (ids : array_base i32) (next : array_base i32) (at : i32) (size : i32) : () =
     ? at < size ?>
-        := s = at / t::width
-        := c = at - s * t::width
-        := target = am'::index_base at t::next
-        am'::set_base next (am'::index_base s ids * t::width + c) (am'::index_base target ids * t::width)
+        am'::set_base next (dense_slot t ids at) (dense_target t ids at)
         fill_dense t ids next (at + 1i32) size
+
+:~ dense_start (t : table) (ids : array_base i32) : i32 = am'::index_base t::start ids * t::width
+
+:~ frozen_classes (t : table) : am'::frozen i32 = am'::freeze ((byte_map_of t)::class_of_byte |> array)
+
+:~ dense_record (t : table) (ids : array_base i32) (next : am'::frozen i32) : dense =
+    {
+        width = t::width
+        dead = t::dead * t::width
+        start = dense_start t ids
+        limit = count_accepting t 0i32 0i32 * t::width
+        classes = frozen_classes t
+        next = next
+    }
 
 := dense_of_table (t : table) : dense =
     := ids = renumbered t
     := size = (t::dead + 1i32) * t::width
     := next : array_base i32 = am'::create_base size
     fill_dense t ids next 0i32 size
-    {
-        width = t::width
-        dead = t::dead * t::width
-        start = am'::index_base t::start ids * t::width
-        limit = count_accepting t 0i32 0i32 * t::width
-        classes = (byte_map_of t)::class_of_byte
-        next = next
-    }
+    dense_record t ids (am'::freeze (next |> array))
 
 := dense_of (r : re) : dense = dense_of_table (minimal_table r)
 
-:~ dense_step (d : dense) (s : i32) (b : u8) : i32 = am'::index_base (s + am'::index_base (conv b : i32) d::classes) d::next
+:~ dense_step (d : dense) (s : i32) (b : u8) : i32 = am'::frozen_index (s + am'::frozen_index (conv b : i32) d::classes) d::next
 
 :~ ^ dense_full (d : dense) (bytes : array_base u8) (i : i32) (n : i32) (s : i32) : bool =
     ? i >= n
@@ -350,6 +363,10 @@
 
 := byte_dense (r : re) : dense = dense_of (to_bytes r)
 
+:= table_for (r : re) : table = table_of (certified_of r)
+
+:= dense_for (r : re) : dense = dense_of_table (table_for r)
+
 := any_byte () : re = set (of_ranges [ range 0u32 255u32 ])
 
 := byte_searcher (r : re) : dense = dense_of (seq (star (any_byte ())) (to_bytes r))
@@ -361,10 +378,12 @@
         utf8_full_misses r d rest (? found = matches r w ?> n |: n + 1i32)
     | [] => n
 
+:~ search_reference (r : re) (w : list u32) : verdict = matches (seq (star (any_code ())) (seq r (star (any_code ())))) w
+
 :~ ^ utf8_search_misses (r : re) (d : dense) (ws : list (list u32)) (n : i32) : i32 =
     ?= ws ?|
     | w :: rest =>
-        := reference = matches (seq (star (any_code ())) (seq r (star (any_code ())))) w
+        := reference = search_reference r w
         := found = verdict_of (dense_is_match d (array_of_bytes (utf8_word w)))
         utf8_search_misses r d rest (? found = reference ?> n |: n + 1i32)
     | [] => n

@@ -1,0 +1,13 @@
+:< regex_charset
+:< regex_rust_lex
+:< regex_rust_parts
+
+:= main () : i32 =
+    export "rx_word_left_at" word_left_at
+    export "rx_word_between_at" word_between_at
+    export "rx_word_right_at" word_right_at
+    export "rx_dot_of" dot_of
+    export "rx_word_set_of" word_set_of
+    export "rx_left_pad_of" left_pad_of
+    export "rx_right_pad_of" right_pad_of
+    0i32

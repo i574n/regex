@@ -1,0 +1,20 @@
+:< regex_syntax
+:< regex_dfa
+:< workloads
+
+:= workload_regex_at (i : i32) : re = workload_regex (workload_of_index i)
+
+:= expected_states_at (i : i32) : i32 =
+    ?= expected_minimal (workload_of_index i) ?|
+    | States n => n
+    | Refused n => 0i32 - n
+
+:= workload_words_at ((i, salt, n) : i32 * u32 * u32) : list (list u32) =
+    := w = workload_of_index i
+    workload_words salt n w (workload_regex w)
+
+:= main () : i32 =
+    export "rx_workload_regex_at" workload_regex_at
+    export "rx_expected_states_at" expected_states_at
+    export "rx_workload_words_at" workload_words_at
+    0i32

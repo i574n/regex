@@ -1,0 +1,6 @@
+:< regex_charset
+:< regex_rust_lex
+
+:= main () : i32 =
+    export "rx_escape_at" escape_at
+    0i32

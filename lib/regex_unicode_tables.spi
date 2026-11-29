@@ -143,15 +143,19 @@
 :~ table_size (lows : string) (highs : string) : i32 * i32 =
     (listm::length (numbers_of lows) : i32), (listm::length (numbers_of highs) : i32)
 
+:~ table_sizes () : (i32 * i32) * (i32 * i32) =
+    (table_size (decimal_lows ()) (decimal_highs ()), table_size (word_lows ()) (word_highs ()))
+
+:~ decimal_edges () : list bool =
+    := d = unicode_decimal ()
+    [ contains 48u32 d; contains 1632u32 d; contains 130041u32 d; contains 58u32 d; contains 130042u32 d ]
+
+:~ word_edges () : list bool =
+    := w = unicode_word ()
+    [ contains 95u32 w; contains 170u32 w; contains 917999u32 w; contains 32u32 w; contains 918000u32 w ]
+
 ///> rust
 ///> gleam
 :# the_unicode_16_tables_from_regex_syntax_keep_their_ranges_and_edges =
-    := d = unicode_decimal ()
-    := w = unicode_word ()
-    (
-        table_size (decimal_lows ()) (decimal_highs ()),
-        table_size (word_lows ()) (word_highs ()),
-        [ contains 48u32 d; contains 1632u32 d; contains 130041u32 d; contains 58u32 d; contains 130042u32 d ],
-        [ contains 95u32 w; contains 170u32 w; contains 917999u32 w; contains 32u32 w; contains 918000u32 w ]
-    )
-    |> _assert_eq ((71i32, 71i32), (796i32, 796i32), [ !+; !+; !+; !-; !- ], [ !+; !+; !+; !-; !- ])
+    (table_sizes (), decimal_edges (), word_edges ())
+    |> _assert_eq (((71i32, 71i32), (796i32, 796i32)), [ !+; !+; !+; !-; !- ], [ !+; !+; !+; !-; !- ])

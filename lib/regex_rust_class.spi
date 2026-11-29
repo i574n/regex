@@ -1,0 +1,118 @@
+///- --package . --timeout 900000
+:< regex_charset
+:< regex_syntax
+:< regex_nullable
+:< regex_derivative
+:< regex_unicode_tables
+:< regex_unicode_properties
+:< regex_rust_lex
+
+:# regex_rust_class static =
+    :< testing
+
+:~ escape_after (f : rust_flags) (codes : list u32) : escaped = escape_at (f, codes)
+
+:~ escaped_class (f : rust_flags) (e : escaped) : class_step = escaped_class_at (f, e)
+
+:~ posix_class (codes : list u32) : option class_step = posix_class_of codes
+
+:~ fold_class (f : rust_flags) (s : char_set normal) (rest : list u32) : class_step = fold_class_at (f, s, rest)
+
+:~ literal_class (f : rust_flags) (c : u32) (rest : list u32) : class_step = fold_class_at (f, single c, rest)
+
+:~ starts_op (codes : list u32) : bool =
+    ?= codes ?|
+    | a :: b :: _ => (a = 38u32 && b = 38u32) || (a = 45u32 && b = 45u32) || (a = 126u32 && b = 126u32)
+    | _ => !-
+
+:~ class_skip (f : rust_flags) (codes : list u32) : list u32 =
+    ?= codes ?|
+    | c :: rest => ? f.verbose && is_space_code c ?> class_skip f rest |: codes
+    | [] => []
+
+:~ not_range_high (dash : u32) (h : u32) : bool = dash <> 45u32 || h = 93u32 || h = 45u32 || h = 91u32
+
+:~ escaped_high (f : rust_flags) (rest : list u32) : option (u32 * list u32) =
+    ?= escape_after f rest ?|
+    | EscChar (c, more) => Some (c, more)
+    | _ => None
+
+:~ range_high (f : rust_flags) (codes : list u32) : option (u32 * list u32) =
+    ?= codes ?|
+    | dash :: h :: rest => ? not_range_high dash h ?> None |? h = 92u32 ?> escaped_high f rest |: Some (h, rest)
+    | _ => None
+
+:~ class_close (negated : bool) (stepped : class_step) : class_step =
+    ?= stepped ?|
+    | ClassGot (s, rest) =>
+        ? heads 93u32 rest ?> ClassGot ((? negated ?> complement s |: s), after_one rest) |: ClassStopped ClassUnclosed
+    | stopped => stopped
+
+:~ ranged (f : rust_flags) (low : u32) (rest : list u32) : class_step =
+    ?= range_high f rest ?|
+    | Some (high, more) =>
+        ? low <= high ?> fold_class f (of_ranges [ range low high ]) more |: ClassStopped CountInvalid
+    | None => literal_class f low rest
+
+:~ escaped_ranged (f : rust_flags) (e : escaped) : class_step =
+    ?= e ?|
+    | EscChar (c, rest) => ranged f c rest
+    | other => escaped_class f other
+
+:~ ^ class_union (f : rust_flags) (codes : list u32) (acc : char_set normal) (first : bool) : class_step =
+    := codes = class_skip f codes
+    ?= codes ?|
+    | c :: rest =>
+        ? (c = 93u32 && not first) || starts_op codes
+        ?> ClassGot (acc, codes)
+        |: class_item_then f c rest acc
+    | [] => ClassStopped ClassUnclosed
+
+:& :~ class_item_then (f : rust_flags) (c : u32) (rest : list u32) (acc : char_set normal) : class_step =
+    ?= class_item f c rest ?|
+    | ClassGot (s, more) => class_union f more (set_union acc s) !-
+    | stopped => stopped
+
+:& :~ class_item (f : rust_flags) (c : u32) (rest : list u32) : class_step =
+    ? c = 91u32
+    ?> class_nested f rest
+    |? c = 92u32
+    ?> escaped_ranged f (escape_after f rest)
+    |: ranged f c rest
+
+:& :~ class_nested (f : rust_flags) (rest : list u32) : class_step =
+    ? heads 58u32 rest
+    ?>
+        ?= posix_class (after_one rest) ?|
+        | Some (ClassGot (s, more)) => fold_class f s more
+        | Some stopped => stopped
+        | None => class_open f rest
+    |: class_open f rest
+
+:& :~ class_ops (f : rust_flags) (left : class_step) : class_step =
+    ?= left ?|
+    | ClassGot (acc, codes) => class_ops_next f left acc codes
+    | stopped => stopped
+
+:& :~ class_ops_next (f : rust_flags) (left : class_step) (acc : char_set normal) (codes : list u32) : class_step =
+    ?= codes ?|
+    | a :: _ :: more =>
+        ? starts_op codes
+        ?> class_ops f (class_combine a acc (class_union f more (nothing_set ()) !+))
+        |: left
+    | _ => left
+
+:& :~ class_combine (op : u32) (acc : char_set normal) (right : class_step) : class_step =
+    ?= right ?|
+    | ClassGot (s, more) =>
+        := combined =
+            ? op = 38u32 ?> intersection acc s |? op = 45u32 ?> minus acc s |: set_union (minus acc s) (minus s acc)
+        ClassGot (combined, more)
+    | stopped => stopped
+
+:& :~ class_open (f : rust_flags) (codes : list u32) : class_step =
+    := negated = heads 94u32 codes
+    := body = ? negated ?> after_one codes |: codes
+    class_close negated (class_ops f (class_union f body (nothing_set ()) !+))
+
+:= class_step_at ((f, codes) : rust_flags * list u32) : rust_step = class_to_step f (class_open f codes)

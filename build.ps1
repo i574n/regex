@@ -23,6 +23,22 @@ if ($IsWindows -and ($cells -match 'compiler socket failed')) {
 if ($cellsExit -ne 0) { throw "build.ps1 / Spiral test cells exited $cellsExit" }
 if (!($cells -match '^spiral-tests total')) { throw "build.ps1 / Spiral test cells printed no spiral-tests total line" }
 
+if (!(BuildSpiral rx_model/rx_model.spi rx_model/rx_model.rs "regex/rx_model")) {
+    throw "RUST-FAILED regex/rx_model / compile"
+}
+foreach ($unit in 'rx_fixtures', 'rx_unicode', 'rx_deriv', 'rx_dfa', 'rx_min', 'rx_cert', 'rx_agree') {
+    if (!(BuildSpiral "$unit/$unit.spi" "$unit/$unit.rs" "regex/$unit")) {
+        throw "RUST-FAILED regex/$unit / compile"
+    }
+}
+if (!(BuildSpiral rx_workloads/rx_workloads.spi rx_workloads/rx_workloads.rs "regex/rx_workloads")) {
+    throw "RUST-FAILED regex/rx_workloads / compile"
+}
+foreach ($unit in 'rx_bytes', 'rx_table', 'rx_dense', 'rx_rust_lex', 'rx_rust_fold', 'rx_rust_class', 'rx_rust_parts', 'rx_rust_word', 'rx_rust', 'rx_ssv_graph', 'rx_ssv_layout', 'rx_ssv_frame', 'rx_hopcroft') {
+    if (!(BuildSpiral "$unit/$unit.spi" "$unit/$unit.rs" "regex/$unit")) {
+        throw "RUST-FAILED regex/$unit / compile"
+    }
+}
 if (!(BuildSpiral rx_crate/rx_crate.spi rx_crate/rx_crate.rs "regex/rx_crate")) {
     throw "RUST-FAILED regex/rx_crate / compile"
 }
@@ -44,25 +60,25 @@ if (!(BuildSpiral rx_external/rx_external.spi rx_external/rx_external.rs "regex/
 if (!(BuildSpiral ssv_video/ssv_video.spi ssv_video/ssv_video.rs "regex/ssv_video")) {
     throw "RUST-FAILED regex/ssv_video / compile"
 }
+foreach ($unit in 'rx_bench_ext', 'rx_bench_core', 'rx_bench_extra', 'rx_bench_fuzz') {
+    if (!(BuildSpiral "$unit/$unit.spi" "$unit/$unit.rs" "regex/$unit")) {
+        throw "RUST-FAILED regex/$unit / compile"
+    }
+}
 if (!(BuildSpiral bench/bench.spi bench/bench.rs "regex/bench")) {
     throw "RUST-FAILED regex/bench / compile"
 }
-$spiral = Ensure-SpiralCompiler | Select-Object -Last 1
-foreach ($crate in 'rx_crate', 'rx_lazy', 'rx_emit', 'rx_facts', 'rx_conformance', 'rx_external', 'ssv_video', 'bench') {
-    & $spiral.Dotnet $spiral.Compiler partition-rust (Join-Path $ScriptDir $crate "$crate.rs") --limit 1000
-    if ($LASTEXITCODE -ne 0) { throw "RUST-FAILED regex/$crate / partition-rust exited $LASTEXITCODE" }
-}
-$denseBodies = @(Get-ChildItem bench -Filter *.rs -Recurse | Where-Object { $_.FullName -notmatch '[\\/]target[\\/]' } | ForEach-Object {
+$denseBodies = @(Get-ChildItem bench, rx_bench_core, rx_bench_extra, rx_bench_fuzz, rx_bench_ext -Filter *.rs -Recurse | Where-Object { $_.FullName -notmatch '[\\/]target[\\/]' } | ForEach-Object {
         $lines = @(Get-Content $_.FullName)
         for ($i = 0; $i -lt $lines.Count; $i++) {
-            if ($lines[$i] -match '^pub fn (dense_full|dense_step)_\d+') {
-                $name = $Matches[0] -replace '^pub fn ', ''
+            if ($lines[$i] -match '^(pub )?fn (dense_full|dense_step)_\d+') {
+                $name = $Matches[0] -replace '^(pub )?fn ', ''
                 $end = $i + 1
                 while ($end -lt $lines.Count -and $lines[$end] -ne '}') { $end++ }
                 [pscustomobject]@{ Name = $name; Body = ($lines[($i + 1)..$end] -join "`n") }
             }
         } })
-if ($denseBodies.Count -lt 2) { throw "build.ps1 / dense census: found $($denseBodies.Count) of the dense_full and dense_step bodies in the generated bench crate" }
+if ($denseBodies.Count -lt 2) { throw "build.ps1 / dense census: found $($denseBodies.Count) of the dense_full and dense_step bodies in the generated bench crates" }
 $denseFaults = @($denseBodies | Where-Object { $_.Body -match '\.clone\(\)|Rc::new|wrapping_mul' } | ForEach-Object Name)
 if ($denseFaults) { throw "build.ps1 / dense census: the dense matcher loop clones, allocates an Rc or multiplies per step in $($denseFaults -join ', ')" }
 Write-Output "build.ps1 / dense census / $($denseBodies.Count) generated bodies, no clone, no Rc::new, no per-step multiply"
@@ -90,7 +106,7 @@ if ($precomputedNow -ne $precomputedText) {
 }
 Write-Output "build.ps1 / precomputed / precomputed_tables.spi matches the emitter"
 
-$generated = @(Get-ChildItem bench, rx_external, rx_crate, ssv_video, rx_lazy, rx_emit, rx_facts, rx_conformance -Filter *.rs -Recurse | Where-Object { $_.FullName -notmatch '[\\/]target[\\/]' } | ForEach-Object { [pscustomobject]@{ Path = $_.FullName; Lines = @(Get-Content $_.FullName).Count } } | Sort-Object Lines -Descending)
+$generated = @(Get-ChildItem bench, rx_model, rx_fixtures, rx_unicode, rx_deriv, rx_dfa, rx_min, rx_cert, rx_agree, rx_workloads, rx_bytes, rx_table, rx_dense, rx_rust_lex, rx_rust_fold, rx_rust_class, rx_rust_parts, rx_rust_word, rx_rust, rx_ssv_graph, rx_ssv_layout, rx_ssv_frame, rx_hopcroft, rx_bench_ext, rx_bench_core, rx_bench_extra, rx_bench_fuzz, rx_external, rx_crate, ssv_video, rx_lazy, rx_emit, rx_facts, rx_conformance -Filter *.rs -Recurse | Where-Object { $_.FullName -notmatch '[\\/]target[\\/]' } | ForEach-Object { [pscustomobject]@{ Path = $_.FullName; Lines = @(Get-Content $_.FullName).Count } } | Sort-Object Lines -Descending)
 Write-Output "build.ps1 / largest generated file / $($generated[0].Lines) lines / $($generated[0].Path)"
-if ($generated[0].Lines -gt 1000) { throw "build.ps1 / 1000-line gate: $($generated[0].Path) has $($generated[0].Lines) lines after partition-rust (a single generated function over the limit; split it at the Spiral source)" }
+if ($generated[0].Lines -gt 1000) { throw "build.ps1 / 1000-line gate: $($generated[0].Path) has $($generated[0].Lines) lines (split it at the Spiral source)" }
 Write-Output "REGEX-OK"

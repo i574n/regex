@@ -1,3 +1,6 @@
+:< rx_workloads
+:< rx_agree
+:< rx_cert
 :< regex_dfa
 :< regex_minimal
 :< regex_certificate
@@ -16,7 +19,7 @@
 
 := certification_of (m : dfa) : certification =
     := n = state_count m
-    ? n <= 128i32 ?> Checked (check_minimality m (certify m)) |: TooLarge n
+    ? n <= 128i32 ?> Checked (rx_cert.check_pair (m, certify m)) |: TooLarge n
 
 := check_ok (c : check) : bool =
     ?= c ?|
@@ -44,14 +47,15 @@
     | Checked k => check_text k
     | TooLarge n => "certificate skipped at " ++# sm'::obj_to_string n ++# " states"
 
+:~ states_of (s : size) : i32 = ?= s ?| | States n => n | Refused n => 0i32 - n
+
 := facts_of_index ((i, salt) : i32 * u32) : string * i32 =
-    := w = workload_of_index i
-    := r = workload_regex w
+    := r = rx_workloads.workload_regex_at i
     := eager = build r
-    := c = certification_of (automaton_dfa (certified_of r))
-    := a = agreement_on salt 40u32 r
+    := c = certification_of (rx_cert.certified_dfa r)
+    := a = rx_agree.agreement_triple (salt, 40u32, r)
     := agreed = ?= a ?| Agree _ => !+ | _ => !-
-    := ok = (minimal_size eager = expected_minimal w) && certification_ok c && agreed
+    := ok = (states_of (minimal_size eager) = rx_workloads.expected_states_at i) && certification_ok c && agreed
     := sizes = size_text (size_of eager) ++# " built, " ++# size_text (minimal_size eager) ++# " minimal"
     sizes ++# "; " ++# certification_text c ++# "; " ++# agreement_text a, (? ok ?> 1i32 |: 0i32)
 

@@ -1,0 +1,19 @@
+:< regex_syntax
+:< regex_dfa
+:< regex_certificate
+
+:= check_pair ((m, c) : dfa * minimality) : check = check_minimality m c
+
+:= certified_dfa (r : re) : dfa = automaton_dfa (certified_of r)
+
+:= check_same (c : check) : check = c
+
+:= minimality_same (m : minimality) : minimality = m
+
+:= main () : i32 =
+    export "rx_certify" certify
+    export "rx_check_pair" check_pair
+    export "rx_certified_dfa" certified_dfa
+    export "rx_check_same" check_same
+    export "rx_minimality_same" minimality_same
+    0i32

@@ -1,0 +1,34 @@
+:# bench_arms static =
+    :< testing
+
+:| arm =
+    | BrzozowskiArm
+    | AntimirovArm
+    | EagerArm
+    | MinimalArm
+    | MinimalAgainArm
+    | RegexCrateArm
+    | AutomataArm
+    | TableArm
+    | DenseArm
+    | BacktrackingArm
+    | LazyArm
+    | LazyStoreArm
+
+:== sample = { arm : arm; nanos : u64; count : i32 }
+
+:= all_arms () : list arm =
+    [
+        BrzozowskiArm
+        AntimirovArm
+        EagerArm
+        MinimalArm
+        MinimalAgainArm
+        RegexCrateArm
+        AutomataArm
+        TableArm
+        DenseArm
+        BacktrackingArm
+        LazyArm
+        LazyStoreArm
+    ]

@@ -3,6 +3,7 @@
 :< semantics
 :< lazy
 :< workloads
+:< rx_workloads
 :< sm'_operators
 
 :~ ^ lazy_accepted (e : engine) (start : node) (words : list (list u32)) (c : cache) (n : i32) : i32 =
@@ -30,9 +31,8 @@
     ? left <= 0i32 ?> count |: lazy_passes mode r words (left - 1i32) (lazy_pass mode r words)
 
 := lazy_nanos ((i, mode, salt, n) : i32 * i32 * u32 * u32) : u64 * i32 =
-    := w = workload_of_index i
-    := r = workload_regex w
-    := ws = workload_words salt n w r
+    := r = rx_workloads.workload_regex_at i
+    := ws = rx_workloads.workload_words_at (i, salt, n)
     := before = date_time.monotonic_nanoseconds ()
     := count = lazy_passes mode r ws 25i32 0i32
     date_time.monotonic_nanoseconds () - before, count

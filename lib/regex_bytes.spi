@@ -9,6 +9,20 @@
 :# regex_bytes static =
     :< testing
 
+:~ seq (a : re) (b : re) : re = seq_pair (a, b)
+
+:~ alt (a : re) (b : re) : re = alt_pair (a, b)
+
+:~ both (a : re) (b : re) : re = both_pair (a, b)
+
+:~ star (a : re) : re = star_one a
+
+:~ repeat (a : re) (low : u32) (up : upper) : re = repeat_of (a, low, up)
+
+:~ optional (a : re) : re = alt_pair (Epsilon, a)
+
+:~ plus (a : re) : re = seq_pair (a, star_one a)
+
 :~ byte_set (r : byte_range) : re = set (of_ranges [ range r::low r::high ])
 
 :~ ^ seq_of (s : sequence) : re =
@@ -71,15 +85,21 @@
 
 := greek () : re = set (of_ranges [ range 880u32 1023u32 ])
 
-:= utf8_patterns () : list re =
+:= utf8_edge_patterns () : list re =
     [
         seq (greek ()) (star (any_code ()))
         negate (code 233u32)
         seq (star (any_code ())) (code 8364u32)
+    ]
+
+:= utf8_count_patterns () : list re =
+    [
         repeat (any_code ()) 2u32 (Bounded 2u32)
         star (alt (code 65u32) (code 128512u32))
         both (star (any_code ())) (negate (seq (star (any_code ())) (code 955u32)))
     ]
+
+:= utf8_patterns () : list re = listm::append (utf8_edge_patterns ()) (utf8_count_patterns ())
 
 := refused_size (s : size) : bool =
     ?= s ?|
@@ -106,3 +126,5 @@
 :# every_byte_regex_builds_a_dfa_under_the_cap =
     listm::map (\ (r : re) => refused_size (size_of (build (to_bytes r)))) (utf8_patterns ())
     |> _assert_eq [ !-; !-; !-; !-; !-; !- ]
+
+:= to_bytes_of (r : re) : re = to_bytes r

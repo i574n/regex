@@ -1,0 +1,254 @@
+///- --package .
+:< regex_charset
+:< regex_syntax
+:< regex_derivative
+:< regex_dfa
+:< regex_nullable
+:< regex_minimal
+:< regex_language
+:< regex_certificate
+
+:# regex_cert_file static =
+    :< testing
+
+:~ num_u32 (n : u32) : string = sm'::obj_to_string n
+
+:~ num_i32 (n : i32) : string = sm'::obj_to_string n
+
+:~ bit_of (v : verdict) : string = ? v = Accepted ?> "1" |: "0"
+
+:~ target_text (t : target) : string =
+    ?= t ?|
+    | Dead => "-"
+    | To s => num_i32 (state_index s)
+
+:~ word_text (w : list u32) : string = ?= w ?| [] => "." | _ => sm'::concat_list "," (listm::map num_u32 w)
+
+:~ class_line (k : code_range) : string = sm'::concat_list " " [ "class"; num_u32 k::low; num_u32 k::high ]
+
+:~ row_line (r : row) : string = sm'::concat_list " " ("row" :: bit_of r::accepting :: listm::map target_text r::next)
+
+:~ witness_line (w : witness) : string = sm'::concat_list " " [ "witness"; num_i32 w::left; num_i32 w::right; word_text w::word ]
+
+:~ header () : string = "regex-dfa-certificate 1"
+
+:= certificate_text (d : dfa) (ws : list witness) : string =
+    := classes = listm::map class_line d::classes
+    := start = sm'::concat_list " " [ "start"; target_text d::start ]
+    := rows = listm::map row_line d::rows
+    sm'::concat_list "\n" (header () :: listm::append classes (start :: listm::append rows (listm::map witness_line ws)))
+
+:== parsed = { classes : list (u32 * u32); start : option u32; rows : list (bool * list (option u32)); witnesses : list (u32 * u32 * list u32) }
+
+:| file_check =
+    | FileCertified : u32
+    | BadHeader
+    | BadLine : u32
+    | WitnessFails : u32 * u32
+    | PairMissing : u32 * u32
+
+:~ digit_of (c : char) : option u32 =
+    := code = sm'::char_code c
+    ? code >= 48u32 && code <= 57u32 ?> Some (code - 48u32) |: None
+
+:~ ^ digits_from (cs : list char) (acc : u32) : option u32 =
+    ?= cs ?|
+    | [] => Some acc
+    | c :: rest =>
+        ?= digit_of c ?|
+        | Some d => digits_from rest (acc * 10u32 + d)
+        | None => None
+
+:~ number_of (s : string) : option u32 =
+    ?= sm'::to_char_list s ?|
+    | [] => None
+    | cs => digits_from cs 0u32
+
+:~ target_of (s : string) : option (option u32) =
+    ? s = "-" ?> Some None |: optionm::map Some (number_of s)
+
+:~ ^ all_of \* t. (f : string -> option t) (xs : list string) (acc : list t) : option (list t) =
+    ?= xs ?|
+    | [] => Some (listm::rev acc)
+    | x :: rest =>
+        ?= f x ?|
+        | Some v => all_of f rest (v :: acc)
+        | None => None
+
+:~ word_of (s : string) : option (list u32) = ? s = "." ?> Some [] |: all_of number_of (sm'::split_list "," s) []
+
+:~ empty_parsed () : parsed = { classes = []; start = None; rows = []; witnesses = [] }
+
+:~ class_added (p : parsed) (lo : string) (hi : string) : option parsed =
+    ?= number_of lo, number_of hi ?|
+    | Some l, Some h => Some { p ?| classes = listm::append p::classes [ l, h ] }
+    | _ => None
+
+:~ row_added (p : parsed) (b : string) (ts : list string) : option parsed =
+    ?= all_of target_of ts [] ?|
+    | Some next ?& b = "0" || b = "1" => Some { p ?| rows = listm::append p::rows [ b = "1", next ] }
+    | _ => None
+
+:~ witness_added (p : parsed) (i : string) (j : string) (w : string) : option parsed =
+    ?= number_of i, number_of j, word_of w ?|
+    | Some a, Some b, Some ws => Some { p ?| witnesses = listm::append p::witnesses [ a, b, ws ] }
+    | _ => None
+
+:~ line_added (p : parsed) (line : string) : option parsed =
+    ?= sm'::split_list " " line ?|
+    | "class" :: lo :: hi :: [] => class_added p lo hi
+    | "start" :: t :: [] => optionm::map (\ s => { p ?| start = s }) (target_of t)
+    | "row" :: b :: ts => row_added p b ts
+    | "witness" :: i :: j :: w :: [] => witness_added p i j w
+    | _ => None
+
+:~ ^ parsed_from (lines : list string) (n : u32) (p : parsed) : parsed * option u32 =
+    ?= lines ?|
+    | [] => p, None
+    | line :: rest =>
+        ?= line_added p line ?|
+        | Some q => parsed_from rest (n + 1u32) q
+        | None => p, Some n
+
+:~ ^ nth_of \* t. (xs : list t) (i : u32) : option t =
+    ?= xs ?|
+    | [] => None
+    | x :: rest => ? i = 0u32 ?> Some x |: nth_of rest (i - 1u32)
+
+:~ ^ class_of (c : u32) (cs : list (u32 * u32)) (i : u32) : option u32 =
+    ?= cs ?|
+    | [] => None
+    | (lo, hi) :: rest => ? c <= hi ?> (? c >= lo ?> Some i |: None) |: class_of c rest (i + 1u32)
+
+:~ stepped (p : parsed) (s : option u32) (c : u32) : option u32 =
+    ?= s ?|
+    | None => None
+    | Some k =>
+        ?= nth_of p::rows k, class_of c p::classes 0u32 ?|
+        | Some (_, next), Some ci =>
+            ?= nth_of next ci ?|
+            | Some t => t
+            | None => None
+        | _ => None
+
+:~ accepts_at (p : parsed) (s : option u32) : bool =
+    ?= s ?|
+    | Some k =>
+        ?= nth_of p::rows k ?|
+        | Some (a, _) => a
+        | None => !-
+    | None => !-
+
+:~ accepts_from (p : parsed) (k : u32) (w : list u32) : bool = accepts_at p (listm::fold (stepped p) (Some k) w)
+
+:~ ^ first_failing (p : parsed) (ws : list (u32 * u32 * list u32)) : option (u32 * u32) =
+    ?= ws ?|
+    | [] => None
+    | (i, j, w) :: rest => ? accepts_from p i w <> accepts_from p j w ?> first_failing p rest |: Some (i, j)
+
+:~ ^ has_pair (i : u32) (j : u32) (ws : list (u32 * u32 * list u32)) : bool =
+    ?= ws ?|
+    | [] => !-
+    | (a, b, _) :: rest => ? a = i && b = j ?> !+ |: has_pair i j rest
+
+:~ ^ missing_from (p : parsed) (n : u32) (i : u32) (j : u32) : option (u32 * u32) =
+    ? i >= n
+    ?> None
+    |? j >= n
+    ?> missing_from p n (i + 1u32) (i + 2u32)
+    |? has_pair i j p::witnesses
+    ?> missing_from p n i (j + 1u32)
+    |: Some (i, j)
+
+:~ verdict_of_parsed (p : parsed) : file_check =
+    := n = listm::fold (\ (acc : u32) _ => acc + 1u32) 0u32 p::rows
+    ?= first_failing p p::witnesses ?|
+    | Some pair => WitnessFails pair
+    | None =>
+        ?= missing_from p n 0u32 1u32 ?|
+        | Some pair => PairMissing pair
+        | None => FileCertified (listm::fold (\ (acc : u32) _ => acc + 1u32) 0u32 p::witnesses)
+
+:= check_certificate_text (text : string) : file_check =
+    ?= sm'::split_list "\n" text ?|
+    | first :: rest ?& first = header () =>
+        ?= parsed_from rest 2u32 (empty_parsed ()) ?|
+        | _, Some n => BadLine n
+        | p, None => verdict_of_parsed p
+    | _ => BadHeader
+
+:~ witnesses_of (c : minimality) : list witness =
+    ?= c ?|
+    | Minimal ws => ws
+    | NotMinimal _ => []
+
+:~ ^ without_last \* t. (xs : list t) : list t =
+    ?= xs ?|
+    | [] => []
+    | _ :: [] => []
+    | x :: rest => x :: without_last rest
+
+:~ test_regexes () : list (string * re) =
+    [ "zero_runs", zero_runs (); "ends_in_zero", ends_in_zero (); "fourth_from_end", fourth_from_end (); "tri_cyclic", tri_cyclic_nonminimal ()
+    ; "ten", seq (one ()) (zero ()); "bit_pair", seq (bit ()) (bit ()) ]
+
+:~ certificate_files ((name, r) : string * re) : list (string * string) =
+    := m = minimal_of r
+    := ws = witnesses_of (certify m)
+    := text = certificate_text m ws
+    [ sm'::concat_list "" [ name; ".cert" ], text
+    ; sm'::concat_list "" [ name; ".drop.mut" ], certificate_text m (without_last ws)
+    ; sm'::concat_list "" [ name; ".header.mut" ], sm'::replace "regex-dfa-certificate 1" "regex-dfa-certificate 0" text
+    ; sm'::concat_list "" [ name; ".start.mut" ], sm'::replace "\nstart " "\nstart x" text ]
+
+:~ verdict_kind (c : file_check) : string =
+    ?= c ?|
+    | FileCertified _ => "certified"
+    | BadHeader => "bad-header"
+    | BadLine _ => "bad-line"
+    | WitnessFails _ => "witness-fails"
+    | PairMissing _ => "pair-missing"
+
+:~ written (dir : string) (n : i32) ((name, text) : string * string) : i32 =
+    file_system::write_all_text (sm'::concat_list "/" [ dir; name ]) text
+    n + 1i32
+
+:~ all_files () : list (string * string) = listm::fold (\ acc nr => listm::append acc (certificate_files nr)) [] (test_regexes ())
+///> rust
+///> gleam
+:# a_written_certificate_is_accepted_by_the_independent_checker =
+    := ~r = fourth_from_end ()
+    := m = minimal_of r
+    check_certificate_text (certificate_text m (witnesses_of (certify m))) |> _assert_eq (FileCertified 120u32)
+
+///> rust
+///> gleam
+:# a_certificate_missing_one_pair_is_refused =
+    := ~r = fourth_from_end ()
+    := m = minimal_of r
+    := text = certificate_text m (without_last (witnesses_of (certify m)))
+    (?= check_certificate_text text ?| PairMissing _ => !+ | _ => !-) |> _assert_eq !+
+
+///> rust
+///> gleam
+:# an_emptied_witness_word_or_a_wrong_header_is_refused =
+    := ~r = fourth_from_end ()
+    := m = minimal_of r
+    := text = certificate_text m (listm::map (\ (w : witness) => { w ?| word = [] }) (witnesses_of (certify m)))
+    := failed = ?= check_certificate_text text ?| WitnessFails _ => !+ | _ => !-
+    (failed, check_certificate_text "regex-dfa-certificate 0\nstart -") |> _assert_eq (!+, BadHeader)
+
+///> rust
+:# every_test_certificate_is_accepted_and_every_mutation_refused_by_kind =
+    := expected = listm::fold (\ acc _ => listm::append acc [ "certified"; "pair-missing"; "bad-header"; "bad-line" ]) [] (test_regexes ())
+    listm::map (\ (_, text) => verdict_kind (check_certificate_text text)) (all_files ()) |> _assert_eq expected
+
+///> rust
+:# the_test_certificates_are_written_when_a_folder_is_given =
+    := files = all_files ()
+    := wrote =
+        ?= env::try_get_environment_variable "REGEX_CERT_DIR" ?|
+        | Some dir => listm::fold (written dir) 0i32 files
+        | None => listm::length files
+    (wrote, listm::length files, listm'::filter (\ (_, text) => verdict_kind (check_certificate_text text) = "certified") files |> listm::length)
+    |> _assert_eq (24i32, 24i32, 6i32)

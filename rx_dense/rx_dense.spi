@@ -1,0 +1,9 @@
+:< regex_charset
+:< regex_syntax
+:< regex_certificate
+:< regex_table
+
+:= main () : i32 =
+    export "rx_dense_for" dense_for
+    export "rx_byte_dense" byte_dense
+    0i32

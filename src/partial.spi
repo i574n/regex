@@ -12,17 +12,17 @@
 
 :~ ^ merge_terms (a : list re) (b : list re) : list re =
     ?= a ?|
-    | x :: rest => merge_terms rest (insert_leaf x b)
+    | x :: rest => merge_terms rest (insert_leaf_into (x, b))
     | [] => b
 
 :~ ^ seq_each (xs : list re) (tail : re) (acc : list re) : list re =
     ?= xs ?|
-    | x :: rest => seq_each rest tail (insert_leaf (seq x tail) acc)
+    | x :: rest => seq_each rest tail (insert_leaf_into (seq_pair (x, tail), acc))
     | [] => acc
 
 :~ ^ both_each (x : re) (ys : list re) (acc : list re) : list re =
     ?= ys ?|
-    | y :: rest => both_each x rest (insert_leaf (both x y) acc)
+    | y :: rest => both_each x rest (insert_leaf_into (both_pair (x, y), acc))
     | [] => acc
 
 :~ ^ cross_both (xs : list re) (ys : list re) (acc : list re) : list re =
@@ -40,18 +40,18 @@
     | _ => partials_rest c r
 
 :& :~ partials_seq (c : u32) (a : re) (b : re) : list re =
-    merge_terms (seq_each (partials c a) b []) (? nullable a ?> partials c b |: [])
+    merge_terms (seq_each (partials c a) b []) (? nullable_re a ?> partials c b |: [])
 
 :& :~ partials_rest (c : u32) (r : re) : list re =
     ?= r ?|
     | Star a => seq_each (partials c a) r []
-    | Repeat (a, low, up) => seq_each (partials c a) (repeat a (one_less low) (upper_less up)) []
+    | Repeat (a, low, up) => seq_each (partials c a) (repeat_of (a, one_less low, upper_less up)) []
     | _ => partials_logic c r
 
 :& :~ partials_logic (c : u32) (r : re) : list re =
     ?= r ?|
     | And (a, b) => cross_both (partials c a) (partials c b) []
-    | Not _ => singleton_unless_nothing (derive c r)
+    | Not _ => singleton_unless_nothing (derive_at (c, r))
     | _ => []
 
 :~ ^ step_terms (c : u32) (terms : list re) (acc : list re) : list re =
@@ -61,7 +61,7 @@
 
 :~ ^ any_nullable (terms : list re) : bool =
     ?= terms ?|
-    | t :: rest => nullable t || any_nullable rest
+    | t :: rest => nullable_re t || any_nullable rest
     | [] => !-
 
 :~ ^ nfa_from (terms : list re) (codes : list u32) : verdict =
@@ -71,9 +71,11 @@
 
 := nfa_matches (r : re) (codes : list u32) : verdict = nfa_from (singleton_unless_nothing r) codes
 
+:= nfa_matches_on ((r, codes) : re * list u32) : verdict = nfa_matches r codes
+
 :~ ^ has_term (r : re) (terms : list re) : bool =
     ?= terms ?|
-    | t :: rest => same_re r t || has_term r rest
+    | t :: rest => same_re_pair (r, t) || has_term r rest
     | [] => !-
 
 :~ ^ add_new (fresh : list re) (seen : list re) (queue : list re) : list re * list re =
@@ -152,7 +154,7 @@
 
 :~ ^ alt_all (terms : list re) : re =
     ?= terms ?|
-    | t :: rest => alt t (alt_all rest)
+    | t :: rest => alt_pair (t, alt_all rest)
     | [] => Nothing
 
 :~ ^ first_miss (left : re) (right : re) (ws : list (list u32)) : option (list u32) =
@@ -167,7 +169,7 @@
 :== splitter = u32 -> re -> list re
 
 :~ miss_at (split : splitter) (r : re) (c : u32) (ws : list (list u32)) : option (list u32) =
-    first_miss (alt_all (split c r)) (derive c r) ws
+    first_miss (alt_all (split c r)) (derive_at (c, r)) ws
 
 :~ ^ reconstruction_from
     (split : splitter) (r : re) (lows : list u32) (ws : list (list u32)) (n : i32)
@@ -236,13 +238,13 @@
 :~ ^ conts_of (r : re) (tail : re) (acc : list re) : list re =
     ?= r ?|
     | Set _ => tail :: acc
-    | Seq (a, b) => conts_of a (seq b tail) (conts_of b tail acc)
+    | Seq (a, b) => conts_of a (seq_pair (b, tail)) (conts_of b tail acc)
     | _ => conts_rest r tail acc
 
 :& :~ conts_rest (r : re) (tail : re) (acc : list re) : list re =
     ?= r ?|
     | Alt (a, b) => conts_of a tail (conts_of b tail acc)
-    | Star a => conts_of a (seq r tail) acc
+    | Star a => conts_of a (seq_pair (r, tail)) acc
     | _ => acc
 
 :~ ^ has_index (i : i32) (used : list i32) : bool =

@@ -1,0 +1,366 @@
+///- --package . --timeout 900000
+:< regex_charset
+:< regex_syntax
+:< regex_nullable
+:< regex_derivative
+:< regex_unicode_tables
+:< regex_unicode_properties
+
+:# regex_rust_lex static =
+    :< testing
+
+:~ seq (a : re) (b : re) : re = seq_pair (a, b)
+
+:~ alt (a : re) (b : re) : re = alt_pair (a, b)
+
+:~ both (a : re) (b : re) : re = both_pair (a, b)
+
+:~ star (a : re) : re = star_one a
+
+:~ repeat (a : re) (low : u32) (up : upper) : re = repeat_of (a, low, up)
+
+:~ optional (a : re) : re = alt_pair (Epsilon, a)
+
+:~ plus (a : re) : re = seq_pair (a, star_one a)
+
+:== rust_flags = { fold : bool; dot_all : bool; multi : bool; uni : bool; verbose : bool }
+
+:~ default_flags () : rust_flags = { fold = !-; dot_all = !-; multi = !-; uni = !+; verbose = !- }
+
+:| rust_refusal =
+    | GroupUnclosed
+    | ClassUnclosed
+    | CloseWithoutOpen
+    | RepeatOfNothing
+    | RepeatStacked
+    | CountInvalid
+    | LookaroundUnsupported
+    | BackreferenceUnsupported
+    | WordBoundaryUnsupported
+    | AnchorInside
+    | UnicodeTableMissing
+    | CaseFoldBeyondAscii
+    | EscapeUnknown
+    | FlagUnknown
+    | HexInvalid
+
+:| rust_parsed =
+    | RustParsed : re
+    | RustRefused : rust_refusal
+
+:| rust_step =
+    | Got : re * list u32 * rust_flags
+    | Stopped : rust_refusal
+
+:| class_step =
+    | ClassGot : char_set normal * list u32
+    | ClassStopped : rust_refusal
+
+:| escaped =
+    | EscChar : u32 * list u32
+    | EscSet : char_set normal * list u32
+    | EscStopped : rust_refusal
+
+:| pin =
+    | Unpinned
+    | PinnedText
+    | PinnedLine
+    | WordEdge
+    | GluedTo : re
+
+:| anchor =
+    | StartAnchor : pin * list u32
+    | EndAnchor : pin * list u32
+    | WordAnchor : list u32
+    | NoAnchor
+
+:~ ^ rust_codes (s : string) : list u32 = codes_to_u32 (unicode::code_points s)
+:& :~ codes_to_u32 (xs : list i32) : list u32 =
+    ?= xs ?|
+    | x :: rest => conv x :: codes_to_u32 rest
+    | [] => []
+
+:~ heads (c : u32) (codes : list u32) : bool =
+    ?= codes ?|
+    | x :: _ => x = c
+    | [] => !-
+
+:~ after_one (codes : list u32) : list u32 =
+    ?= codes ?|
+    | _ :: rest => rest
+    | [] => []
+
+:~ is_space_code (c : u32) : bool = (9u32 <= c && c <= 13u32) || c = 32u32
+
+:~ ^ skip_comment (codes : list u32) : list u32 =
+    ?= codes ?|
+    | c :: rest => ? c = 10u32 ?> rest |: skip_comment rest
+    | [] => []
+
+:~ ^ skip_verbose (codes : list u32) : list u32 =
+    ?= codes ?|
+    | c :: rest => ? is_space_code c ?> skip_verbose rest |? c = 35u32 ?> skip_verbose (skip_comment rest) |: codes
+    | [] => []
+
+:~ skip_space (f : rust_flags) (codes : list u32) : list u32 = ? f.verbose ?> skip_verbose codes |: codes
+
+:~ nothing_set () : char_set normal = of_ranges []
+
+:~ ascii_upper () : char_set normal = of_ranges [ range 65u32 90u32 ]
+
+:~ ascii_word () : char_set normal =
+    of_ranges [ range 48u32 57u32; range 65u32 90u32; range 97u32 122u32; range 95u32 95u32 ]
+
+:~ ascii_space () : char_set normal = of_ranges [ range 9u32 13u32; range 32u32 32u32 ]
+
+:~ unicode_space_low () : list code_range =
+    [ range 9u32 13u32; range 32u32 32u32; range 133u32 133u32; range 160u32 160u32; range 5760u32 5760u32 ]
+
+:~ unicode_space_high () : list code_range =
+    [
+        range 8192u32 8202u32
+        range 8232u32 8233u32
+        range 8239u32 8239u32
+        range 8287u32 8287u32
+        range 12288u32 12288u32
+    ]
+
+:~ unicode_space () : char_set normal = of_ranges (listm::append (unicode_space_low ()) (unicode_space_high ()))
+
+:~ beyond_ascii () : char_set normal = of_ranges [ range 128u32 (last_code_point ()) ]
+
+:~ shifted (s : char_set normal) (up : bool) : char_set normal =
+    := moved = \ (r : code_range) =>
+        ? up ?> range (r.low - 32u32) (r.high - 32u32) |: range (r.low + 32u32) (r.high + 32u32)
+    ranges_of s |> listm::map moved |> of_ranges
+
+:~ ascii_cased (s : char_set normal) : char_set normal =
+    := uppers = shifted (intersection s (lower ())) !+
+    := lowers = shifted (intersection s (ascii_upper ())) !-
+    set_union s (set_union uppers lowers)
+
+:~ fold_extra (f : rust_flags) (cased : char_set normal) (c : u32) (target : u32) : char_set normal =
+    ? f.uni && contains c cased ?> single target |: nothing_set ()
+
+:~ folded (f : rust_flags) (s : char_set normal) : char_set normal =
+    := cased = ascii_cased s
+    set_union cased (set_union (fold_extra f cased 107u32 8490u32) (fold_extra f cased 115u32 383u32))
+
+:~ fold_class (f : rust_flags) (s : char_set normal) (rest : list u32) : class_step =
+    ? f.fold |> not
+    ?> ClassGot (s, rest)
+    |? is_empty (intersection s (beyond_ascii ()))
+    ?> ClassGot (folded f s, rest)
+    |: ClassStopped CaseFoldBeyondAscii
+
+:~ class_to_step (f : rust_flags) (s : class_step) : rust_step =
+    ?= s ?|
+    | ClassGot (found, rest) => Got (set found, rest, f)
+    | ClassStopped why => Stopped why
+
+:~ perl_set (f : rust_flags) (ascii : char_set normal) (wide : char_set normal) (negated : bool) (rest : list u32)
+    : escaped
+    =
+    := base = ? f.uni ?> wide |: ascii
+    EscSet ((? negated ?> complement base |: base), rest)
+
+:~ space_set (f : rust_flags) (negated : bool) (rest : list u32) : escaped =
+    := base = ? f.uni ?> unicode_space () |: ascii_space ()
+    EscSet ((? negated ?> complement base |: base), rest)
+
+:~ hex_digit (c : u32) : i32 =
+    ? 48u32 <= c && c <= 57u32
+    ?> conv (c - 48u32)
+    |? 97u32 <= c && c <= 102u32
+    ?> conv (c - 87u32)
+    |? 65u32 <= c && c <= 70u32
+    ?> conv (c - 55u32)
+    |: -1i32
+
+:~ scalar_or_refused (value : u32) (rest : list u32) : escaped =
+    ? value > last_code_point () || (55296u32 <= value && value <= 57343u32)
+    ?> EscStopped HexInvalid
+    |: EscChar (value, rest)
+
+:~ hex_shift (acc : u32) (c : u32) : u32 = acc * 16u32 + conv (hex_digit c)
+
+:~ ^ hex_fixed (codes : list u32) (left : i32) (acc : u32) : escaped =
+    ?= codes ?|
+    | _ ?& left <= 0i32 => scalar_or_refused acc codes
+    | c :: rest ?& hex_digit c >= 0i32 => hex_fixed rest (left - 1i32) (hex_shift acc c)
+    | _ => EscStopped HexInvalid
+
+:~ ^ hex_braced (codes : list u32) (count : i32) (acc : u32) : escaped =
+    ?= codes ?|
+    | c :: rest ?& c = 125u32 && count > 0i32 => scalar_or_refused acc rest
+    | c :: rest ?& hex_digit c >= 0i32 && count < 8i32 => hex_braced rest (count + 1i32) (hex_shift acc c)
+    | _ => EscStopped HexInvalid
+
+:~ hex_escape (width : i32) (rest : list u32) : escaped =
+    ? heads 123u32 rest ?> hex_braced (after_one rest) 0i32 0u32 |: hex_fixed rest width 0u32
+
+:~ control_escape (c : u32) : u32 =
+    ? c = 97u32
+    ?> 7u32
+    |? c = 102u32
+    ?> 12u32
+    |? c = 116u32
+    ?> 9u32
+    |? c = 110u32
+    ?> 10u32
+    |? c = 114u32
+    ?> 13u32
+    |? c = 118u32
+    ?> 11u32
+    |: 0u32
+
+:~ is_ascii_alnum (c : u32) : bool =
+    (48u32 <= c && c <= 57u32) || (65u32 <= c && c <= 90u32) || (97u32 <= c && c <= 122u32)
+
+:~ escape_refused (c : u32) : escaped =
+    ? 49u32 <= c && c <= 57u32 || c = 107u32
+    ?> EscStopped BackreferenceUnsupported
+    |? c = 98u32 || c = 66u32
+    ?> EscStopped WordBoundaryUnsupported
+    |? c = 112u32 || c = 80u32
+    ?> EscStopped UnicodeTableMissing
+    |: EscStopped EscapeUnknown
+
+:~ literal_escape (c : u32) (rest : list u32) : escaped =
+    ? control_escape c > 0u32
+    ?> EscChar (control_escape c, rest)
+    |? c = 60u32 || c = 62u32
+    ?> EscStopped WordBoundaryUnsupported
+    |? c < 128u32 && not (is_ascii_alnum c)
+    ?> EscChar (c, rest)
+    |: escape_refused c
+
+:~ hex_or_literal (c : u32) (rest : list u32) : escaped =
+    ? c = 120u32
+    ?> hex_escape 2i32 rest
+    |? c = 117u32
+    ?> hex_escape 4i32 rest
+    |? c = 85u32
+    ?> hex_escape 8i32 rest
+    |: literal_escape c rest
+
+:~ named_property (f : rust_flags) (negated : bool) (name : list u32) (rest : list u32) : escaped =
+    ? f.fold
+    ?> EscStopped CaseFoldBeyondAscii
+    |:
+        ?= property_set_of name ?|
+        | Some s => EscSet ((? negated ?> complement s |: s), rest)
+        | None => EscStopped UnicodeTableMissing
+
+:~ ^ braced_property (f : rust_flags) (negated : bool) (codes : list u32) (acc : list u32) : escaped =
+    ?= codes ?|
+    | c :: more =>
+        ? c = 125u32 ?> named_property f negated (listm::rev acc) more |: braced_property f negated more (c :: acc)
+    | [] => EscStopped EscapeUnknown
+
+:~ property_escape (f : rust_flags) (negated : bool) (rest : list u32) : escaped =
+    ?= rest ?|
+    | b :: more => ? b = 123u32 ?> braced_property f negated more [] |: named_property f negated [ b ] more
+    | [] => EscStopped EscapeUnknown
+
+:~ escape_tail (f : rust_flags) (c : u32) (rest : list u32) : escaped =
+    ? c = 115u32 || c = 83u32
+    ?> space_set f (c = 83u32) rest
+    |? (c = 112u32 || c = 80u32) && f.uni
+    ?> property_escape f (c = 80u32) rest
+    |: hex_or_literal c rest
+
+:~ escape_code (f : rust_flags) (c : u32) (rest : list u32) : escaped =
+    ? c = 100u32 || c = 68u32
+    ?> perl_set f (digits ()) (unicode_decimal ()) (c = 68u32) rest
+    |? c = 119u32 || c = 87u32
+    ?> perl_set f (ascii_word ()) (unicode_word ()) (c = 87u32) rest
+    |: escape_tail f c rest
+
+:~ escape_after (f : rust_flags) (codes : list u32) : escaped =
+    ?= codes ?|
+    | c :: rest => escape_code f c rest
+    | [] => EscStopped EscapeUnknown
+
+:~ literal_class (f : rust_flags) (c : u32) (rest : list u32) : class_step = fold_class f (single c) rest
+
+:~ escaped_class (f : rust_flags) (e : escaped) : class_step =
+    ?= e ?|
+    | EscChar (c, rest) => literal_class f c rest
+    | EscSet (s, rest) => ClassGot (s, rest)
+    | EscStopped why => ClassStopped why
+
+:~ posix_names_a_to_b () : list (string * list code_range) =
+    [
+        "alnum", [ range 48u32 57u32; range 65u32 90u32; range 97u32 122u32 ]
+        "alpha", [ range 65u32 90u32; range 97u32 122u32 ]
+        "ascii", [ range 0u32 127u32 ]
+        "blank", [ range 9u32 9u32; range 32u32 32u32 ]
+    ]
+
+:~ posix_names_c_to_p () : list (string * list code_range) =
+    [
+        "cntrl", [ range 0u32 31u32; range 127u32 127u32 ]
+        "digit", [ range 48u32 57u32 ]
+        "graph", [ range 33u32 126u32 ]
+        "lower", [ range 97u32 122u32 ]
+        "print", [ range 32u32 126u32 ]
+    ]
+
+:~ posix_names_p_to_u () : list (string * list code_range) =
+    [
+        "punct", [ range 33u32 47u32; range 58u32 64u32; range 91u32 96u32; range 123u32 126u32 ]
+        "space", [ range 9u32 13u32; range 32u32 32u32 ]
+        "upper", [ range 65u32 90u32 ]
+    ]
+
+:~ posix_names_w_to_x () : list (string * list code_range) =
+    [
+        "word", [ range 48u32 57u32; range 65u32 90u32; range 97u32 122u32; range 95u32 95u32 ]
+        "xdigit", [ range 48u32 57u32; range 65u32 70u32; range 97u32 102u32 ]
+    ]
+
+:~ posix_names () : list (string * list code_range) =
+    := front = listm::append (posix_names_a_to_b ()) (posix_names_c_to_p ())
+    listm::append front (listm::append (posix_names_p_to_u ()) (posix_names_w_to_x ()))
+
+:~ ^ posix_lookup (name : list u32) (table : list (string * list code_range)) : option (char_set normal) =
+    ?= table ?|
+    | (n, ranges) :: rest => ? rust_codes n = name ?> Some (of_ranges ranges) |: posix_lookup name rest
+    | [] => None
+
+:~ ^ posix_name (codes : list u32) (acc : list u32) : option (list u32 * list u32) =
+    ?= codes ?|
+    | c :: rest =>
+        ? c = 58u32 && heads 93u32 rest
+        ?> Some (listm::rev acc, after_one rest)
+        |? 97u32 <= c && c <= 122u32
+        ?> posix_name rest (c :: acc)
+        |: None
+    | [] => None
+
+:~ posix_found (negated : bool) (name : list u32) (rest : list u32) : class_step =
+    ?= posix_lookup name (posix_names ()) ?|
+    | Some s => ClassGot ((? negated ?> complement s |: s), rest)
+    | None => ClassStopped EscapeUnknown
+
+:~ posix_class (codes : list u32) : option class_step =
+    := negated = heads 94u32 codes
+    := body = ? negated ?> after_one codes |: codes
+    ?= posix_name body [] ?|
+    | Some (name, rest) => Some (posix_found negated name rest)
+    | None => None
+
+:= escape_at ((f, codes) : rust_flags * list u32) : escaped = escape_after f codes
+
+:= literal_step_at ((f, c, rest) : rust_flags * u32 * list u32) : rust_step = class_to_step f (literal_class f c rest)
+
+:= escaped_class_at ((f, e) : rust_flags * escaped) : class_step = escaped_class f e
+
+:= posix_class_of (codes : list u32) : option class_step = posix_class codes
+
+:= fold_class_at ((f, s, rest) : rust_flags * char_set normal * list u32) : class_step = fold_class f s rest
+
+:= rust_codes_of (s : string) : list u32 = rust_codes s
+
+:= skip_space_at ((f, codes) : rust_flags * list u32) : list u32 = skip_space f codes

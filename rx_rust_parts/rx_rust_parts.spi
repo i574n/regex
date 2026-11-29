@@ -1,0 +1,11 @@
+:< regex_charset
+:< regex_rust_lex
+:< regex_rust_parts
+
+:= main () : i32 =
+    export "rx_rust_quantify_at" rust_quantify_at
+    export "rx_anchor_at" anchor_at
+    export "rx_flags_at_of" flags_at_of
+    export "rx_skip_name_of" skip_name_of
+    export "rx_escape_step_at" escape_step_at
+    0i32
