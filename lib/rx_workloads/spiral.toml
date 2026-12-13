@@ -1,0 +1,6 @@
+packageDir = '../../deps/spiral/lib'
+packages = ['|core-', 'spiral-', '../../lib-', '../../apps/regex_laws-', '../rx_model-', '../rx_fixtures-', '../rx_unicode-', '../rx_deriv-']
+link = ['../rx_model-', '../rx_fixtures-', '../rx_unicode-', '../rx_deriv-']
+modules = '''
+rx_workloads
+'''

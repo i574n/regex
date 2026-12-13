@@ -1,0 +1,25 @@
+[package]
+name = "rx_dfa"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+license.workspace = true
+license-file = "../../LICENSE"
+
+[package.metadata.spiral]
+entry = "rx_dfa.spi"
+output = "rx_dfa.rs"
+
+[lib]
+name = "rx_dfa"
+path = "rx_dfa.rs"
+
+[dependencies]
+rx_deriv = { workspace = true }
+rx_unicode = { workspace = true }
+rx_fixtures = { workspace = true }
+rx_model = { workspace = true }
+
+[lints]
+workspace = true

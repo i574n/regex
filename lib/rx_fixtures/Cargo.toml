@@ -1,0 +1,22 @@
+[package]
+name = "rx_fixtures"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+license.workspace = true
+license-file = "../../LICENSE"
+
+[package.metadata.spiral]
+entry = "rx_fixtures.spi"
+output = "rx_fixtures.rs"
+
+[lib]
+name = "rx_fixtures"
+path = "rx_fixtures.rs"
+
+[dependencies]
+rx_model = { workspace = true }
+
+[lints]
+workspace = true

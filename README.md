@@ -1,38 +1,58 @@
 # regex
 
-Regular expressions as typed automata, written in [Spiral](https://github.com/i574n/spiral) and compiled to Rust. Every
-engine answers the same question, and the answers are checked against each other.
+Regular expressions as typed automata. Several engines answer the same question, and their answers are checked against
+each other and against the Rust `regex` crate. No engine is trusted on its word: whichever one disagrees gets dragged
+into the light until the counterexample is found.
 
-| engine | module | what it computes |
-| --- | --- | --- |
-| Brzozowski derivatives | spiral lib `regex_derivative.spi` | one derivative per code point, similarity-normalized (ACI alternation, right-nested sequence) |
-| Antimirov partial derivatives | `src/partial.spi` | sets of terms, with the support bound \|PD(r)\| <= alphabetic width + 1 |
-| eager DFA | spiral lib `regex_dfa.spi` | states = derivatives over the pattern's code-point classes, a cap of min(10000 states, 2 MB of table) that refuses with a typed error |
-| minimal DFA | spiral lib `regex_minimal.spi` | the Myhill-Nerode quotient by partition refinement |
-| certificates | spiral lib `regex_certificate.spi` | a distinguishing word per pair of minimal states, replayed on the derivative matcher; equivalence by product exploration |
-| agreement | `src/agreement.spi` | all engines on a seeded corpus (lib `keyed_rng`) and on each shortest accepted word with its one-symbol mutations |
-| XSD patterns | spiral lib `regex_xsd.spi` | the XSD dialect (implicit anchoring, literal `^`/`$`, class subtraction, blocks) with typed refusals |
+## Engines (`lib/`)
 
-The syntax (spiral lib `regex_syntax.spi`) has intersection and complement, and counted repetition is one node
-(`[a-z]{1,1000}` builds 1001 states, it is never unrolled). Nullability comes with typed evidence (spiral lib
-`regex_nullable.spi`).
+| module | what it computes |
+| --- | --- |
+| `regex_syntax` | the syntax tree, with intersection and complement; counted repetition is one node (`[a-z]{1,1000}` is never unrolled) |
+| `regex_nullable` | nullability with typed evidence |
+| `regex_derivative` | Brzozowski derivatives, one per code point, similarity-normalized |
+| `regex_dfa` | the eager DFA over the pattern's code-point classes, capped at 10000 states or 2 MB of table with a typed refusal |
+| `regex_minimal` | the minimal DFA by partition refinement |
+| `regex_certificate`, `regex_cert_file` | a distinguishing word per pair of minimal states, replayed on the derivative matcher, and its file form |
+| `checked_dfa` | a DFA table read back with typed refusals for malformed tables |
+| `regex_language` | a reference semantics: the end positions a pattern reaches, with intersection and complement as set operations on them |
+| `regex_reverse` | the reversed expression, for finding where matches start |
+| `regex_spans_first` | leftmost-first match spans (the first alternative wins, as in Perl and Rust) |
+| `regex_prefilter` | the literals a match must contain, each requirement certified |
+| `regex_utf8`, `regex_bytes`, `regex_table` | code points to UTF-8 byte ranges, the byte-level expression, and its transition table |
+| `regex_rust*` | the Rust `regex` syntax: lexer, classes, parts, printer, and agreement with the crate |
+| `regex_unicode_properties`, `regex_unicode_tables` | general categories (letter, mark, number, punctuation, symbol, separator and their subcategories) and the Latin, Greek, Cyrillic, Han, Arabic and Hebrew scripts |
+| `regex_xsd` | the XSD dialect (implicit anchoring, literal `^` and `$`, class subtraction, blocks) with typed refusals |
+
+## Apps and packages
+
+- `apps/regex_laws`: the laws and agreement checks: Antimirov partial derivatives with their size bound, all engines on
+  a seeded corpus and on each shortest accepted word with its one-symbol mutations, a lazy DFA, and the bench arms.
+- `apps/bench`: the benchmark, written to `apps/bench/report.html`.
+- `apps/precomputed`: DFA tables emitted ahead of time; the build regenerates them and stops if the committed copy is stale.
+- `apps/ssv_video`: writes the frames of `lib/rx_ssv_frame` (`SSV_WIDTH` x `SSV_HEIGHT`) to `SSV_FRAMES_OUT` as a reel.
+- `lib/rx_*`: the 32 units the engines compile to as Rust, one crate each.
+
+## Build
 
 ```powershell
 pwsh scripts/init.ps1    # links deps/spiral to a sibling spiral checkout, cloning it when missing
-pwsh build.ps1           # the Spiral test cells, then bench/bench.spi -> Rust -> cargo -> bench/report.html
+pwsh build.ps1           # the Spiral test cells over lib/ and apps/regex_laws, then every package and app to Rust
 ```
+
+The build prints `REGEX-OK` at the end. It also checks that `apps/precomputed` matches its emitter and that no generated
+Rust file is over 1000 lines.
 
 ## Honest limitations
 
+- The full build stops today at the 1000-line check: `apps/bench/bench.rs` is 5,752 generated lines (not committed).
+  Splitting the bench into crates is the open work.
 - "Certified" means checked per automaton by a second engine, not proved: there is no Lean checker yet.
-- Benchmarks (`bench/report.html` on the page) are ratios inside one job against the minimal DFA, with the same arm
-  run twice as an A/A control: a table whose A/A median leaves 0.95-1.05 prints VOID. The Rust `regex` crate runs on
-  the same inputs as an oracle (counts must match) and as a second baseline. Wall time, not CPU time; no rebar runs
-  yet, and no claim of speed.
-- `bench/bench.rs` is about 4,200 generated lines, over the 1,000-line rule: it stays uncommitted until the bench is
-  split into crates.
-- No captures, lookaround or Unicode categories. The XSD front end (spiral lib `regex_xsd.spi`) knows six Unicode blocks
-  and ASCII `\d\s\w`, and has not been checked against a real schema corpus yet.
+- Benchmarks are ratios inside one job against the minimal DFA, with an A/A control: a table whose A/A median leaves
+  0.95 to 1.05 prints VOID. The Rust `regex` crate runs on the same inputs as an oracle (counts must match) and as a
+  second baseline. Wall time, not CPU time, and no claim of speed yet.
+- No captures or lookaround: spans give where a match is, not its groups.
+- The XSD front end has not been checked against a real schema corpus yet; a parity run against .NET is under way.
 - One maintainer, with AI agents writing most of the code.
 
 ## License

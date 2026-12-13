@@ -1,0 +1,21 @@
+[package]
+name = "rx_model"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+license.workspace = true
+license-file = "../../LICENSE"
+
+[package.metadata.spiral]
+entry = "rx_model.spi"
+output = "rx_model.rs"
+
+[lib]
+name = "rx_model"
+path = "rx_model.rs"
+
+[dependencies]
+
+[lints]
+workspace = true

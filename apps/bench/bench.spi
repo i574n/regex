@@ -1,0 +1,57 @@
+:< regex_charset
+:< regex_syntax
+:< regex_derivative
+:< regex_dfa
+:< regex_minimal
+:< regex_table
+:< regex_certificate
+:< partial
+:< rx_facts
+:< rx_conformance
+:< workloads
+:< rx_external
+:< rx_crate
+:< regex_language
+:< semantics
+:< rx_lazy
+:< rx_emit
+:< sm'_operators
+:< host
+:< regex_rust_lex
+:< regex_rust_class
+:< regex_rust_parts
+:< regex_rust
+:< regex_rust_agreement
+:< regex_bytes
+:< rx_cert
+:< rx_workloads
+:< rx_bench_extra
+:< rx_bench_fuzz
+:< bench_arms
+:< rx_bench_core
+:< rx_bench_report
+
+:~ matches (r : re) (w : list u32) : verdict = matches_on (r, w)
+
+:~ nfa_matches (r : re) (w : list u32) : verdict = nfa_matches_on (r, w)
+
+:~ built_run (b : built) (w : list u32) : verdict = built_run_on (b, w)
+
+:~ to_bytes (r : re) : re = to_bytes_of r
+
+:~ probe_states () : i32 = rx_bench_extra::probe_states_of ()
+
+:~ fuzz_all () : i32 = rx_bench_fuzz::fuzz_all_of ()
+
+:~ emit_precomputed () : i32 = rx_bench_extra::emit_precomputed_of ()
+
+:~ run_bench () : i32 = rx_bench_report::run_bench_of ()
+
+:= main () : i32 =
+    ? env_text "REGEX_EMIT_PRECOMPUTED" <> ""
+    ?> emit_precomputed ()
+    |? env_text "REGEX_STATES_PROBE" <> ""
+    ?> probe_states ()
+    |? env_text "REGEX_FUZZ" <> ""
+    ?> fuzz_all ()
+    |: run_bench ()

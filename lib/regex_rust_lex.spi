@@ -102,7 +102,7 @@
     | c :: rest => ? is_space_code c ?> skip_verbose rest |? c = 35u32 ?> skip_verbose (skip_comment rest) |: codes
     | [] => []
 
-:~ skip_space (f : rust_flags) (codes : list u32) : list u32 = ? f.verbose ?> skip_verbose codes |: codes
+:~ skip_space (f : rust_flags) (codes : list u32) : list u32 = ? f::verbose ?> skip_verbose codes |: codes
 
 :~ nothing_set () : char_set normal = of_ranges []
 
@@ -131,7 +131,7 @@
 
 :~ shifted (s : char_set normal) (up : bool) : char_set normal =
     := moved = \ (r : code_range) =>
-        ? up ?> range (r.low - 32u32) (r.high - 32u32) |: range (r.low + 32u32) (r.high + 32u32)
+        ? up ?> range (r::low - 32u32) (r::high - 32u32) |: range (r::low + 32u32) (r::high + 32u32)
     ranges_of s |> listm::map moved |> of_ranges
 
 :~ ascii_cased (s : char_set normal) : char_set normal =
@@ -140,14 +140,14 @@
     set_union s (set_union uppers lowers)
 
 :~ fold_extra (f : rust_flags) (cased : char_set normal) (c : u32) (target : u32) : char_set normal =
-    ? f.uni && contains c cased ?> single target |: nothing_set ()
+    ? f::uni && contains c cased ?> single target |: nothing_set ()
 
 :~ folded (f : rust_flags) (s : char_set normal) : char_set normal =
     := cased = ascii_cased s
     set_union cased (set_union (fold_extra f cased 107u32 8490u32) (fold_extra f cased 115u32 383u32))
 
 :~ fold_class (f : rust_flags) (s : char_set normal) (rest : list u32) : class_step =
-    ? f.fold |> not
+    ? f::fold |> not
     ?> ClassGot (s, rest)
     |? is_empty (intersection s (beyond_ascii ()))
     ?> ClassGot (folded f s, rest)
@@ -161,11 +161,11 @@
 :~ perl_set (f : rust_flags) (ascii : char_set normal) (wide : char_set normal) (negated : bool) (rest : list u32)
     : escaped
     =
-    := base = ? f.uni ?> wide |: ascii
+    := base = ? f::uni ?> wide |: ascii
     EscSet ((? negated ?> complement base |: base), rest)
 
 :~ space_set (f : rust_flags) (negated : bool) (rest : list u32) : escaped =
-    := base = ? f.uni ?> unicode_space () |: ascii_space ()
+    := base = ? f::uni ?> unicode_space () |: ascii_space ()
     EscSet ((? negated ?> complement base |: base), rest)
 
 :~ hex_digit (c : u32) : i32 =
@@ -245,7 +245,7 @@
     |: literal_escape c rest
 
 :~ named_property (f : rust_flags) (negated : bool) (name : list u32) (rest : list u32) : escaped =
-    ? f.fold
+    ? f::fold
     ?> EscStopped CaseFoldBeyondAscii
     |:
         ?= property_set_of name ?|
@@ -266,7 +266,7 @@
 :~ escape_tail (f : rust_flags) (c : u32) (rest : list u32) : escaped =
     ? c = 115u32 || c = 83u32
     ?> space_set f (c = 83u32) rest
-    |? (c = 112u32 || c = 80u32) && f.uni
+    |? (c = 112u32 || c = 80u32) && f::uni
     ?> property_escape f (c = 80u32) rest
     |: hex_or_literal c rest
 

@@ -27,7 +27,7 @@
 
 :~ class_skip (f : rust_flags) (codes : list u32) : list u32 =
     ?= codes ?|
-    | c :: rest => ? f.verbose && is_space_code c ?> class_skip f rest |: codes
+    | c :: rest => ? f::verbose && is_space_code c ?> class_skip f rest |: codes
     | [] => []
 
 :~ not_range_high (dash : u32) (h : u32) : bool = dash <> 45u32 || h = 93u32 || h = 45u32 || h = 91u32
@@ -81,8 +81,7 @@
     |: ranged f c rest
 
 :& :~ class_nested (f : rust_flags) (rest : list u32) : class_step =
-    ? heads 58u32 rest
-    ?>
+    ? heads 58u32 rest ?>
         ?= posix_class (after_one rest) ?|
         | Some (ClassGot (s, more)) => fold_class f s more
         | Some stopped => stopped

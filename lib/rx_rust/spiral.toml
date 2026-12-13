@@ -1,0 +1,6 @@
+packageDir = '../../deps/spiral/lib'
+packages = ['|core-', 'spiral-', '../../lib-', '../rx_model-', '../rx_fixtures-', '../rx_unicode-', '../rx_deriv-', '../rx_dfa-', '../rx_min-', '../rx_cert-', '../rx_agree-', '../rx_workloads-', '../rx_rust_lex-', '../rx_rust_fold-', '../rx_rust_class-', '../rx_rust_parts-', '../rx_rust_word-']
+link = ['../rx_model-', '../rx_fixtures-', '../rx_unicode-', '../rx_deriv-', '../rx_dfa-', '../rx_min-', '../rx_cert-', '../rx_agree-', '../rx_workloads-', '../rx_rust_lex-', '../rx_rust_fold-', '../rx_rust_class-', '../rx_rust_parts-', '../rx_rust_word-']
+modules = '''
+rx_rust
+'''

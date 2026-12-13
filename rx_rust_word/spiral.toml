@@ -1,6 +1,0 @@
-packageDir = '../deps/spiral/lib'
-packages = ['|core-', 'spiral-', '../lib-', '../rx_model-', '../rx_fixtures-', '../rx_unicode-', '../rx_deriv-', '../rx_dfa-', '../rx_min-', '../rx_cert-', '../rx_agree-', '../rx_workloads-', '../rx_rust_lex-', '../rx_rust_fold-', '../rx_rust_class-', '../rx_rust_parts-']
-link = ['../rx_model-', '../rx_fixtures-', '../rx_unicode-', '../rx_deriv-', '../rx_dfa-', '../rx_min-', '../rx_cert-', '../rx_agree-', '../rx_workloads-', '../rx_rust_lex-', '../rx_rust_fold-', '../rx_rust_class-', '../rx_rust_parts-']
-modules = '''
-rx_rust_word
-'''

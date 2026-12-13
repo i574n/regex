@@ -240,7 +240,10 @@
 :# a_byte_outside_the_alphabet_falls_into_the_dead_row =
     := ~r = ends_in_zero ()
     := t = minimal_table r
-    (table_run_bytes t (byte_map_of t) (array_of_bytes [ 48u32; 255u32; 48u32 ]), table_run_bytes t (byte_map_of t) (array_of_bytes [ 49u32; 48u32 ]))
+    (
+        table_run_bytes t (byte_map_of t) (array_of_bytes [ 48u32; 255u32; 48u32 ]),
+        table_run_bytes t (byte_map_of t) (array_of_bytes [ 49u32; 48u32 ])
+    )
     |> _assert_eq (Rejected, Accepted)
 
 :== dense = { width : i32; dead : i32; start : i32; limit : i32; classes : am'::frozen i32; next : am'::frozen i32 }
@@ -250,8 +253,7 @@
 
 :~ ^ number_states (t : table) (ids : array_base i32) (s : i32) (a : i32) (b : i32) : () =
     ? s < t::dead ?>
-        ? am'::index_base s t::accepting
-        ?>
+        ? am'::index_base s t::accepting ?>
             am'::set_base ids s a
             number_states t ids (s + 1i32) (a + 1i32) b
         |:
@@ -299,7 +301,8 @@
 
 := dense_of (r : re) : dense = dense_of_table (minimal_table r)
 
-:~ dense_step (d : dense) (s : i32) (b : u8) : i32 = am'::frozen_index (s + am'::frozen_index (conv b : i32) d::classes) d::next
+:~ dense_step (d : dense) (s : i32) (b : u8) : i32 =
+    am'::frozen_index (s + am'::frozen_index (conv b : i32) d::classes) d::next
 
 :~ ^ dense_full (d : dense) (bytes : array_base u8) (i : i32) (n : i32) (s : i32) : bool =
     ? i >= n
@@ -317,7 +320,8 @@
 
 := dense_matches (d : dense) (bytes : array_base u8) : bool = dense_full d bytes 0i32 (am'::length_base bytes) d::start
 
-:= dense_is_match (d : dense) (bytes : array_base u8) : bool = dense_search d bytes 0i32 (am'::length_base bytes) d::start
+:= dense_is_match (d : dense) (bytes : array_base u8) : bool =
+    dense_search d bytes 0i32 (am'::length_base bytes) d::start
 
 := searcher_of (r : re) : dense = dense_of (seq (star (any_code ())) r)
 
@@ -339,14 +343,21 @@
 := dense_shape (r : re) : bool * bool * bool =
     := t = minimal_table r
     := d = dense_of_table t
-    (d::limit = count_accepting t 0i32 0i32 * t::width, d::dead = t::dead * t::width, d::start / d::width * d::width = d::start)
+    d::limit = count_accepting t 0i32 0i32 * t::width,
+    d::dead = t::dead * t::width,
+    d::start / d::width * d::width = d::start
 
 := ten () : re = seq (one ()) (zero ())
 
 ///> c
 ///> rust
 :# the_premultiplied_table_answers_like_the_code_table_on_ascii_words =
-    listm::map (\ r => full_misses r (dense_of r) (ascii_words ()) 0i32) [ fourth_from_end (); ends_in_zero (); zero_runs (); ten () ]
+    listm::map (\ r => full_misses r (dense_of r) (ascii_words ()) 0i32) [
+        fourth_from_end ()
+        ends_in_zero ()
+        zero_runs ()
+        ten ()
+    ]
     |> _assert_eq [ 0i32; 0i32; 0i32; 0i32 ]
 
 ///> c
@@ -358,7 +369,11 @@
 ///> c
 ///> rust
 :# the_unanchored_search_finds_a_match_anywhere_like_the_derivatives =
-    listm::map (\ r => search_misses r (searcher_of r) (ascii_words ()) 0i32) [ ten (); zero_runs (); fourth_from_end () ]
+    listm::map (\ r => search_misses r (searcher_of r) (ascii_words ()) 0i32) [
+        ten ()
+        zero_runs ()
+        fourth_from_end ()
+    ]
     |> _assert_eq [ 0i32; 0i32; 0i32 ]
 
 := byte_dense (r : re) : dense = dense_of (to_bytes r)
@@ -378,7 +393,8 @@
         utf8_full_misses r d rest (? found = matches r w ?> n |: n + 1i32)
     | [] => n
 
-:~ search_reference (r : re) (w : list u32) : verdict = matches (seq (star (any_code ())) (seq r (star (any_code ())))) w
+:~ search_reference (r : re) (w : list u32) : verdict =
+    matches (seq (star (any_code ())) (seq r (star (any_code ())))) w
 
 :~ ^ utf8_search_misses (r : re) (d : dense) (ws : list (list u32)) (n : i32) : i32 =
     ?= ws ?|
@@ -389,7 +405,9 @@
     | [] => n
 
 :~ ^ bytes_in_lows (lows : array_base u32) (i : i32) (n : i32) : i32 =
-    ? i >= am'::length_base lows ?> n |: bytes_in_lows lows (i + 1i32) (? am'::index_base i lows <= 255u32 ?> n + 1i32 |: n)
+    ? i >= am'::length_base lows
+    ?> n
+    |: bytes_in_lows lows (i + 1i32) (? am'::index_base i lows <= 255u32 ?> n + 1i32 |: n)
 
 := byte_class_count (r : re) : i32 = bytes_in_lows (minimal_table (to_bytes r))::lows 0i32 0i32
 
@@ -400,7 +418,11 @@
 
 ///> rust
 :# the_unanchored_byte_search_finds_a_match_anywhere_in_utf8_input =
-    listm::map (\ (r : re) => utf8_search_misses r (byte_searcher r) (mixed_words ()) 0i32) [ greek (); code 8364u32; seq (code 233u32) (code 955u32) ]
+    listm::map (\ (r : re) => utf8_search_misses r (byte_searcher r) (mixed_words ()) 0i32) [
+        greek ()
+        code 8364u32
+        seq (code 233u32) (code 955u32)
+    ]
     |> _assert_eq [ 0i32; 0i32; 0i32 ]
 
 ///> rust

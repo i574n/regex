@@ -7,12 +7,14 @@ regex_syntax
 regex_nullable
 regex_derivative
 regex_reverse
+regex_spans_first
 regex_dfa
 checked_dfa
 regex_bytes
 regex_minimal
 regex_language
 regex_certificate
+regex_prefilter
 regex_cert_file
 regex_table
 regex_xsd
@@ -23,5 +25,6 @@ regex_rust_class
 regex_rust_parts
 regex_rust
 regex_rust_agreement
+regex_spans_agreement
 regex_rust_print
 '''

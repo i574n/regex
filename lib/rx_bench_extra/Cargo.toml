@@ -1,0 +1,46 @@
+[package]
+name = "rx_bench_extra"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+license.workspace = true
+license-file = "../../LICENSE"
+
+[package.metadata.spiral]
+entry = "rx_bench_extra.spi"
+output = "rx_bench_extra.rs"
+
+[lib]
+name = "rx_bench_extra"
+path = "rx_bench_extra.rs"
+
+[dependencies]
+rx_hopcroft = { workspace = true }
+rx_conformance = { workspace = true }
+rx_facts = { workspace = true }
+rx_emit = { workspace = true }
+rx_lazy = { workspace = true }
+rx_crate = { workspace = true }
+rx_external = { workspace = true }
+rx_rust = { workspace = true }
+rx_rust_word = { workspace = true }
+rx_rust_parts = { workspace = true }
+rx_rust_class = { workspace = true }
+rx_rust_fold = { workspace = true }
+rx_rust_lex = { workspace = true }
+rx_dense = { workspace = true }
+rx_table = { workspace = true }
+rx_bytes = { workspace = true }
+rx_workloads = { workspace = true }
+rx_agree = { workspace = true }
+rx_cert = { workspace = true }
+rx_min = { workspace = true }
+rx_dfa = { workspace = true }
+rx_deriv = { workspace = true }
+rx_unicode = { workspace = true }
+rx_fixtures = { workspace = true }
+rx_model = { workspace = true }
+
+[lints]
+workspace = true

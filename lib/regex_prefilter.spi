@@ -1,0 +1,116 @@
+///- --package .
+:< regex_charset
+:< regex_syntax
+:< regex_certificate
+
+:# regex_prefilter static =
+    :< testing
+
+:~ ^ code_count (ranges : list code_range) (n : u32) : u32 =
+    ?= ranges ?|
+    | r :: rest => code_count rest (n + (r::high - r::low) + 1u32)
+    | [] => n
+
+:~ ^ codes_from (low : u32) (high : u32) (acc : list u32) : list u32 =
+    ? low > high ?> acc |: codes_from (low + 1u32) high (low :: acc)
+
+:~ ^ codes_of (ranges : list code_range) (acc : list u32) : list u32 =
+    ?= ranges ?|
+    | r :: rest => codes_of rest (codes_from r::low r::high acc)
+    | [] => acc
+
+:~ small_members (set : char_set normal) : option (list u32) =
+    := ranges = ranges_of set
+    ? code_count ranges 0u32 <= 3u32 ?> Some (codes_of ranges []) |: None
+
+:~ ^ shortest (literals : list (list u32)) (best : i32) : i32 =
+    ?= literals ?|
+    | l :: rest =>
+        := n : i32 = listm::length l
+        shortest rest (? n < best ?> n |: best)
+    | [] => best
+
+:~ stronger (a : list (list u32)) (b : list (list u32)) : bool =
+    := sa = shortest a 1000000i32
+    := sb = shortest b 1000000i32
+    := na : i32 = listm::length a
+    := nb : i32 = listm::length b
+    sb > sa || (sb = sa && nb < na)
+
+:~ either_side (a : option (list (list u32))) (b : option (list (list u32))) : option (list (list u32)) =
+    ?= a ?|
+    | Some la =>
+        ?= b ?|
+        | Some lb => ? stronger la lb ?> b |: a
+        | None => a
+    | None => b
+
+:~ both_branches (a : option (list (list u32))) (b : option (list (list u32))) : option (list (list u32)) =
+    ?= a ?|
+    | Some la =>
+        ?= b ?|
+        | Some lb => Some (listm::append la lb)
+        | None => None
+    | None => None
+
+:~ single_letters (set : char_set normal) : option (list (list u32)) =
+    ?= small_members set ?|
+    | Some codes => Some (listm::map (\ (c : u32) => [ c ]) codes)
+    | None => None
+
+:~ ^ required_literals (r : re) : option (list (list u32)) =
+    ?= r ?|
+    | Nothing => Some []
+    | Epsilon => None
+    | Set set => single_letters set
+    | Seq (a, b) => either_side (required_literals a) (required_literals b)
+    | And (a, b) => either_side (required_literals a) (required_literals b)
+    | Alt (a, b) => both_branches (required_literals a) (required_literals b)
+    | Not _ => None
+    | Star _ => None
+    | Repeat (x, low, _) => ? low >= 1u32 ?> required_literals x |: None
+
+:~ ^ literal_re (literal : list u32) : re =
+    ?= literal ?|
+    | c :: [] => Set (single c)
+    | c :: rest => Seq (Set (single c), literal_re rest)
+    | [] => Epsilon
+
+:~ ^ any_literal (literals : list (list u32)) : re =
+    ?= literals ?|
+    | l :: [] => literal_re l
+    | l :: rest => Alt (literal_re l, any_literal rest)
+    | [] => Nothing
+
+:~ containing (literals : list (list u32)) : re =
+    := anything = Star (Set (everything ()))
+    Seq (anything, Seq (any_literal literals, anything))
+
+:~ certified (r : re) (literals : list (list u32)) : bool =
+    is_included (included (minimal_of r) (minimal_of (containing literals)))
+
+///> rust
+:# a_sequence_requires_the_literal_of_one_side_and_is_certified =
+    := r = Seq (Set (single 97u32), Seq (Star (Set (everything ())), Set (single 98u32)))
+    ?= required_literals r ?|
+    | Some literals => (literals, certified r literals) |> _assert_eq ([ [ 97u32 ] ], !+)
+    | None => failwith "two single letters in sequence must require a literal"
+
+///> rust
+:# an_alternation_requires_a_literal_from_each_branch =
+    required_literals (Alt (Set (single 97u32), Set (single 98u32))) |> _assert_eq (Some [ [ 97u32 ]; [ 98u32 ] ])
+
+///> rust
+:# a_star_requires_no_literal =
+    required_literals (Star (Set (single 97u32))) |> _assert_eq None
+
+///> rust
+:# a_literal_the_matches_never_contain_is_not_certified =
+    certified (Set (single 97u32)) [ [ 99u32 ] ] |> _assert_eq !-
+
+///> rust
+:# a_three_letter_set_is_certified_by_its_three_letters =
+    := r = Set (of_ranges [ range 97u32 99u32 ])
+    ?= required_literals r ?|
+    | Some literals => ((listm::length literals : i32), certified r literals) |> _assert_eq (3i32, !+)
+    | None => failwith "a set of three letters must give three literals"

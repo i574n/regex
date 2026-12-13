@@ -1,0 +1,99 @@
+///- --package . --timeout 900000
+:< regex_charset
+:< regex_syntax
+:< regex_reverse
+:< regex_spans_first
+:< regex_rust
+:< regex_rust_agreement
+:< sm'_operators
+
+:# regex_spans_agreement static =
+    :< testing
+
+:~ alphabet () : list string = [ "a"; "a"; "b"; "c"; "x"; "y"; "0"; "1"; "7"; " " ]
+
+:~ next_seed (s : u64) : u64 = (s * 1664525u64 + 1013904223u64) % 4294967296u64
+
+:~ ^ nth_letter (ps : list string) (k : u64) : string =
+    ?= ps ?|
+    | p :: rest => ? k = 0u64 ?> p |: nth_letter rest (k - 1u64)
+    | [] => ""
+
+:~ ^ text_from (ps : list string) (count : u64) (s : u64) (left : i32) (acc : list string) : list string =
+    ? left <= 0i32
+    ?> acc
+    |:
+        := s = next_seed s
+        text_from ps count s (left - 1i32) (nth_letter ps ((s / 65536u64) % count) :: acc)
+
+:~ corpus_text (seed : u64) (size : i32) : string =
+    := ps = alphabet ()
+    text_from ps (conv (listm::length ps : i32)) seed size []
+    |> listm::fold (\ (acc : string) (p : string) => acc ++# p) ""
+
+:~ digit () : re = set (of_ranges [ range 48u32 57u32 ])
+
+:~ a_to_c () : re = set (of_ranges [ range 97u32 99u32 ])
+
+:~ agreeing_patterns () : list (string * re) =
+    [
+        "ab", seq (code 97u32) (code 98u32)
+        "[0-9]+", plus (digit ())
+        "a+b", seq (plus (code 97u32)) (code 98u32)
+        "(?:a|b)c", seq (alt (code 97u32) (code 98u32)) (code 99u32)
+        "x[a-c]*y", seq (code 120u32) (seq (star (a_to_c ())) (code 121u32))
+    ]
+
+:~ ours_count (r : re) (text : string) : i32 = (listm::length (spans r (rust_codes text)) : i32)
+
+:~ count_pair (text : string) ((p, r) : string * re) : string * i32 * i32 = p, ours_count r text, crate_count p text
+
+:~ disagreeing (rows : list (string * i32 * i32)) : list string =
+    rows
+    |> listm::fold \ (acc : list string) ((p, ours, theirs) : string * i32 * i32) =>
+            ? ours = theirs
+            ?> acc
+            |: p :: acc
+        []
+
+:~ matched_somewhere (rows : list (string * i32 * i32)) : bool =
+    rows |> listm::fold (\ (acc : bool) ((_, ours, _) : string * i32 * i32) => acc && ours > 0i32) !+
+
+///> rust -d regex=1
+:# span_counts_equal_the_regex_crate_where_leftmost_longest_and_leftmost_first_agree =
+    := ~text = corpus_text 20261130u64 10240i32
+    := rows = agreeing_patterns () |> listm::map (count_pair text)
+    (disagreeing rows, matched_somewhere rows) |> _assert_eq ([], !+)
+
+///> rust -d regex=1
+:# a_shorter_first_alternative_is_where_leftmost_longest_and_leftmost_first_differ =
+    := ~text = "aaa"
+    := r = alt (code 97u32) (seq (code 97u32) (code 97u32))
+    (ours_count r text, crate_count "a|aa" text) |> _assert_eq (2i32, 3i32)
+
+:~ lf_digit () : lf = LfSet (of_ranges [ range 48u32 57u32 ])
+
+:~ lf_a_to_c () : lf = LfSet (of_ranges [ range 97u32 99u32 ])
+
+:~ lf_plus (t : lf) : lf = LfSeq (t, LfStar t)
+
+:~ first_patterns () : list (string * lf) =
+    [
+        "ab", LfSeq (lf_code 97u32, lf_code 98u32)
+        "[0-9]+", lf_plus (lf_digit ())
+        "a+b", LfSeq (lf_plus (lf_code 97u32), lf_code 98u32)
+        "(?:a|b)c", LfSeq (LfAlt (lf_code 97u32, lf_code 98u32), lf_code 99u32)
+        "x[a-c]*y", LfSeq (lf_code 120u32, LfSeq (LfStar (lf_a_to_c ()), lf_code 121u32))
+        "a|aa", LfAlt (lf_code 97u32, LfSeq (lf_code 97u32, lf_code 97u32))
+        "ab|a", LfAlt (LfSeq (lf_code 97u32, lf_code 98u32), lf_code 97u32)
+    ]
+
+:~ first_count (t : lf) (text : string) : i32 = (listm::length (spans_first t (rust_codes text)) : i32)
+
+:~ first_pair (text : string) ((p, t) : string * lf) : string * i32 * i32 = p, first_count t text, crate_count p text
+
+///> rust -d regex=1
+:# leftmost_first_span_counts_equal_the_regex_crate_on_the_seeded_corpus =
+    := ~text = corpus_text 20261130u64 10240i32
+    := rows = first_patterns () |> listm::map (first_pair text)
+    (disagreeing rows, matched_somewhere rows) |> _assert_eq ([], !+)

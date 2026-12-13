@@ -1,0 +1,34 @@
+[package]
+name = "rx_rust_word"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+license.workspace = true
+license-file = "../../LICENSE"
+
+[package.metadata.spiral]
+entry = "rx_rust_word.spi"
+output = "rx_rust_word.rs"
+
+[lib]
+name = "rx_rust_word"
+path = "rx_rust_word.rs"
+
+[dependencies]
+rx_rust_parts = { workspace = true }
+rx_rust_class = { workspace = true }
+rx_rust_fold = { workspace = true }
+rx_rust_lex = { workspace = true }
+rx_workloads = { workspace = true }
+rx_agree = { workspace = true }
+rx_cert = { workspace = true }
+rx_min = { workspace = true }
+rx_dfa = { workspace = true }
+rx_deriv = { workspace = true }
+rx_unicode = { workspace = true }
+rx_fixtures = { workspace = true }
+rx_model = { workspace = true }
+
+[lints]
+workspace = true

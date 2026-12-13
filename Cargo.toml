@@ -1,42 +1,52 @@
 [workspace]
 resolver = "3"
-members = ["bench", "rx_model", "rx_fixtures", "rx_unicode", "rx_deriv", "rx_dfa", "rx_min", "rx_cert", "rx_agree", "rx_workloads", "rx_external", "rx_crate", "ssv_video", "rx_lazy", "rx_emit", "rx_facts", "rx_conformance", "rx_bytes", "rx_table", "rx_dense", "rx_rust_lex", "rx_rust_fold", "rx_rust_class", "rx_rust_parts", "rx_rust_word", "rx_rust", "rx_ssv_graph", "rx_ssv_layout", "rx_ssv_frame", "rx_hopcroft", "rx_bench_ext", "rx_bench_core", "rx_bench_extra", "rx_bench_fuzz"]
+members = ["apps/bench", "apps/ssv_video", "lib/rx_*"]
+
+[workspace.package]
+version = "0.0.1"
+edition = "2024"
+publish = false
+rust-version = "1.85"
+license = "AGPL-3.0-only"
 
 [workspace.dependencies]
 regex = "1.10"
 regex-automata = "0.4"
-rx_model = { path = "rx_model" }
-rx_workloads = { path = "rx_workloads" }
-rx_fixtures = { path = "rx_fixtures" }
-rx_unicode = { path = "rx_unicode" }
-rx_deriv = { path = "rx_deriv" }
-rx_dfa = { path = "rx_dfa" }
-rx_min = { path = "rx_min" }
-rx_cert = { path = "rx_cert" }
-rx_agree = { path = "rx_agree" }
-rx_external = { path = "rx_external" }
-rx_crate = { path = "rx_crate" }
-rx_lazy = { path = "rx_lazy" }
-rx_emit = { path = "rx_emit" }
-rx_facts = { path = "rx_facts" }
-rx_conformance = { path = "rx_conformance" }
-rx_bytes = { path = "rx_bytes" }
-rx_table = { path = "rx_table" }
-rx_dense = { path = "rx_dense" }
-rx_rust_lex = { path = "rx_rust_lex" }
-rx_rust_fold = { path = "rx_rust_fold" }
-rx_rust_class = { path = "rx_rust_class" }
-rx_rust_parts = { path = "rx_rust_parts" }
-rx_rust_word = { path = "rx_rust_word" }
-rx_rust = { path = "rx_rust" }
-rx_ssv_graph = { path = "rx_ssv_graph" }
-rx_ssv_layout = { path = "rx_ssv_layout" }
-rx_ssv_frame = { path = "rx_ssv_frame" }
-rx_hopcroft = { path = "rx_hopcroft" }
-rx_bench_ext = { path = "rx_bench_ext" }
-rx_bench_core = { path = "rx_bench_core" }
-rx_bench_extra = { path = "rx_bench_extra" }
-rx_bench_fuzz = { path = "rx_bench_fuzz" }
+rx_model = { path = "lib/rx_model" }
+rx_workloads = { path = "lib/rx_workloads" }
+rx_fixtures = { path = "lib/rx_fixtures" }
+rx_unicode = { path = "lib/rx_unicode" }
+rx_deriv = { path = "lib/rx_deriv" }
+rx_dfa = { path = "lib/rx_dfa" }
+rx_min = { path = "lib/rx_min" }
+rx_cert = { path = "lib/rx_cert" }
+rx_agree = { path = "lib/rx_agree" }
+rx_external = { path = "lib/rx_external" }
+rx_crate = { path = "lib/rx_crate" }
+rx_lazy = { path = "lib/rx_lazy" }
+rx_emit = { path = "lib/rx_emit" }
+rx_facts = { path = "lib/rx_facts" }
+rx_conformance = { path = "lib/rx_conformance" }
+rx_bytes = { path = "lib/rx_bytes" }
+rx_table = { path = "lib/rx_table" }
+rx_dense = { path = "lib/rx_dense" }
+rx_rust_lex = { path = "lib/rx_rust_lex" }
+rx_rust_fold = { path = "lib/rx_rust_fold" }
+rx_rust_class = { path = "lib/rx_rust_class" }
+rx_rust_parts = { path = "lib/rx_rust_parts" }
+rx_rust_word = { path = "lib/rx_rust_word" }
+rx_rust = { path = "lib/rx_rust" }
+rx_ssv_graph = { path = "lib/rx_ssv_graph" }
+rx_ssv_layout = { path = "lib/rx_ssv_layout" }
+rx_ssv_frame = { path = "lib/rx_ssv_frame" }
+rx_hopcroft = { path = "lib/rx_hopcroft" }
+rx_bench_ext = { path = "lib/rx_bench_ext" }
+rx_bench_core = { path = "lib/rx_bench_core" }
+rx_bench_extra = { path = "lib/rx_bench_extra" }
+rx_bench_fuzz = { path = "lib/rx_bench_fuzz" }
+rx_bench_report = { path = "lib/rx_bench_report" }
+
+[workspace.lints.rust]
 
 [profile.release]
 codegen-units = 16

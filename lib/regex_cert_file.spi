@@ -28,7 +28,8 @@
 
 :~ row_line (r : row) : string = sm'::concat_list " " ("row" :: bit_of r::accepting :: listm::map target_text r::next)
 
-:~ witness_line (w : witness) : string = sm'::concat_list " " [ "witness"; num_i32 w::left; num_i32 w::right; word_text w::word ]
+:~ witness_line (w : witness) : string =
+    sm'::concat_list " " [ "witness"; num_i32 w::left; num_i32 w::right; word_text w::word ]
 
 :~ header () : string = "regex-dfa-certificate 1"
 
@@ -36,9 +37,17 @@
     := classes = listm::map class_line d::classes
     := start = sm'::concat_list " " [ "start"; target_text d::start ]
     := rows = listm::map row_line d::rows
-    sm'::concat_list "\n" (header () :: listm::append classes (start :: listm::append rows (listm::map witness_line ws)))
+    sm'::concat_list
+        "\n"
+        (header () :: listm::append classes (start :: listm::append rows (listm::map witness_line ws)))
 
-:== parsed = { classes : list (u32 * u32); start : option u32; rows : list (bool * list (option u32)); witnesses : list (u32 * u32 * list u32) }
+:== parsed =
+    {
+        classes : list (u32 * u32)
+        start : option u32
+        rows : list (bool * list (option u32))
+        witnesses : list (u32 * u32 * list u32)
+    }
 
 :| file_check =
     | FileCertified : u32
@@ -189,8 +198,14 @@
     | x :: rest => x :: without_last rest
 
 :~ test_regexes () : list (string * re) =
-    [ "zero_runs", zero_runs (); "ends_in_zero", ends_in_zero (); "fourth_from_end", fourth_from_end (); "tri_cyclic", tri_cyclic_nonminimal ()
-    ; "ten", seq (one ()) (zero ()); "bit_pair", seq (bit ()) (bit ()) ]
+    [
+        "zero_runs", zero_runs ()
+        "ends_in_zero", ends_in_zero ()
+        "fourth_from_end", fourth_from_end ()
+        "tri_cyclic", tri_cyclic_nonminimal ()
+        "ten", seq (one ()) (zero ())
+        "bit_pair", seq (bit ()) (bit ())
+    ]
 
 :~ certificate_files ((name, r) : string * re) : list (string * string) =
     := m = minimal_of r
@@ -213,7 +228,8 @@
     file_system::write_all_text (sm'::concat_list "/" [ dir; name ]) text
     n + 1i32
 
-:~ all_files () : list (string * string) = listm::fold (\ acc nr => listm::append acc (certificate_files nr)) [] (test_regexes ())
+:~ all_files () : list (string * string) =
+    listm::fold (\ acc nr => listm::append acc (certificate_files nr)) [] (test_regexes ())
 ///> rust
 ///> gleam
 :# a_written_certificate_is_accepted_by_the_independent_checker =
@@ -240,7 +256,11 @@
 
 ///> rust
 :# every_test_certificate_is_accepted_and_every_mutation_refused_by_kind =
-    := expected = listm::fold (\ acc _ => listm::append acc [ "certified"; "pair-missing"; "bad-header"; "bad-line" ]) [] (test_regexes ())
+    := expected =
+        listm::fold
+            \ acc _ => listm::append acc [ "certified"; "pair-missing"; "bad-header"; "bad-line" ]
+            []
+            (test_regexes ())
     listm::map (\ (_, text) => verdict_kind (check_certificate_text text)) (all_files ()) |> _assert_eq expected
 
 ///> rust
@@ -250,5 +270,9 @@
         ?= env::try_get_environment_variable "REGEX_CERT_DIR" ?|
         | Some dir => listm::fold (written dir) 0i32 files
         | None => listm::length files
-    (wrote, listm::length files, listm'::filter (\ (_, text) => verdict_kind (check_certificate_text text) = "certified") files |> listm::length)
+    (
+        wrote,
+        listm::length files,
+        listm'::filter (\ (_, text) => verdict_kind (check_certificate_text text) = "certified") files |> listm::length
+    )
     |> _assert_eq (24i32, 24i32, 6i32)

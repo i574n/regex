@@ -1,6 +1,0 @@
-packageDir = '../deps/spiral/lib'
-packages = ['|core-', 'spiral-', '../lib-', '../rx_model-']
-link = ['../rx_model-']
-modules = '''
-rx_unicode
-'''

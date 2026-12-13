@@ -1,0 +1,6 @@
+packageDir = '../../deps/spiral/lib'
+packages = ['|core-', 'spiral-', '../../lib-', '../rx_model-', '../rx_fixtures-', '../rx_unicode-']
+link = ['../rx_model-', '../rx_fixtures-', '../rx_unicode-']
+modules = '''
+rx_deriv
+'''

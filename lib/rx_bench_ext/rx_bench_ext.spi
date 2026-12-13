@@ -1,0 +1,58 @@
+:< regex_charset
+:< regex_syntax
+:< regex_derivative
+:< regex_dfa
+:< regex_minimal
+:< regex_table
+:< regex_certificate
+:< partial
+:< rx_facts
+:< rx_conformance
+:< workloads
+:< rx_external
+:< rx_crate
+:< regex_language
+:< semantics
+:< rx_lazy
+:< rx_emit
+:< sm'_operators
+:< host
+:< regex_rust_lex
+:< regex_rust_class
+:< regex_rust_parts
+:< regex_rust
+:< regex_rust_agreement
+:< regex_bytes
+:< rx_cert
+:< rx_workloads
+:< bench_arms
+
+:= external_at ((a, w, texts, words, salt, n) : arm * workload * list string * list (list u32) * u32 * u32) : sample =
+    := nanos, count =
+        ?= a ?|
+        | RegexCrateArm => crate_nanos (crate_pattern w, texts)
+        | AutomataArm => automata_nanos (crate_pattern w, texts)
+        | LazyArm => lazy_nanos (index_of_workload w, 0i32, salt, n)
+        | LazyStoreArm => lazy_nanos (index_of_workload w, 1i32, salt, n)
+        | _ => external_nanos (index_of_workload w, words)
+    { arm = a; nanos = nanos; count = count }
+
+:~ ^ digits_of (n : i64) : string =
+    := tail = sm'::obj_to_string (n % 10i64)
+    ? n < 10i64 ?> tail |: digits_of (n / 10i64) ++# tail
+
+:= milli_text (x : f64) : string =
+    := m = (conv (x * 1000.0 + 0.5) : i64)
+    := frac = m % 1000i64
+    := pad = ? frac < 10i64 ?> "00" |? frac < 100i64 ?> "0" |: ""
+    digits_of (m / 1000i64) ++# "." ++# pad ++# digits_of frac
+
+:= timed_text (ms : f64) : string =
+    := u = bench_model::unit_of ms
+    milli_text (bench_model::in_unit u ms) ++# " " ++# bench_model::unit_name u
+
+:= main () : i32 =
+    export "rx_external_at" external_at
+    export "rx_milli_text" milli_text
+    export "rx_timed_text" timed_text
+    0i32

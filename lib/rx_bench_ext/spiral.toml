@@ -1,0 +1,7 @@
+packageDir = '../../deps/spiral/lib'
+packages = ['|core-', 'spiral-', '../../lib-', '../../apps/regex_laws-', '../rx_model-', '../rx_fixtures-', '../rx_unicode-', '../rx_deriv-', '../rx_dfa-', '../rx_min-', '../rx_cert-', '../rx_agree-', '../rx_workloads-', '../rx_bytes-', '../rx_table-', '../rx_dense-', '../rx_rust_lex-', '../rx_rust_fold-', '../rx_rust_class-', '../rx_rust_parts-', '../rx_rust_word-', '../rx_rust-', '../rx_external-', '../rx_crate-', '../rx_lazy-', '../rx_emit-', '../rx_facts-', '../rx_conformance-', '../rx_hopcroft-']
+link = ['../rx_model-', '../rx_fixtures-', '../rx_unicode-', '../rx_deriv-', '../rx_dfa-', '../rx_min-', '../rx_cert-', '../rx_agree-', '../rx_workloads-', '../rx_bytes-', '../rx_table-', '../rx_dense-', '../rx_rust_lex-', '../rx_rust_fold-', '../rx_rust_class-', '../rx_rust_parts-', '../rx_rust_word-', '../rx_rust-', '../rx_external-', '../rx_crate-', '../rx_lazy-', '../rx_emit-', '../rx_facts-', '../rx_conformance-', '../rx_hopcroft-']
+modules = '''
+host
+rx_bench_ext
+'''

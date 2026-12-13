@@ -9,8 +9,10 @@
 :# regex_rust_agreement static =
     :< testing
 
-:~ crate_finds (pattern : string) (text : string) : bool =
-    $'regex::Regex::new(&*!pattern).map(|r| r.is_match(&*!text)).unwrap_or(false)' : bool
+:~ crate_count (pattern : string) (text : string) : i32 =
+    $'regex::Regex::new(&*!pattern).map(|r| r.find_iter(&*!text).count() as i32).unwrap_or(-1i32)' : i32
+
+:~ crate_finds (pattern : string) (text : string) : bool = crate_count pattern text > 0i32
 
 :~ crate_accepts (pattern : string) : bool = $'regex::Regex::new(&*!pattern).is_ok()' : bool
 

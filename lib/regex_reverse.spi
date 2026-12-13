@@ -84,7 +84,9 @@
                 spans_from r codes (? stop = start ?> stop + 1i32 |: stop) len ((start, stop) :: acc)
             | None, _ => listm::rev acc
 
-:= spans (r : re) (codes : list u32) : list (i32 * i32) = spans_from r codes 0i32 (listm::length codes) []///> rust
+:= spans (r : re) (codes : list u32) : list (i32 * i32) = spans_from r codes 0i32 (listm::length codes) []
+
+///> rust
 ///> gleam
 :# reversing_twice_gives_back_the_same_expression =
     (
@@ -136,5 +138,9 @@
 ///> gleam
 :# spans_are_leftmost_longest_and_do_not_overlap =
     := ~w = [ 49u32; 48u32; 49u32; 48u32; 48u32; 49u32; 48u32 ]
-    (spans (seq (one ()) (zero ())) w, spans (seq (star (bit ())) (seq (one ()) (zero ()))) w, spans (seq (one ()) (one ())) w)
+    (
+        spans (seq (one ()) (zero ())) w,
+        spans (seq (star (bit ())) (seq (one ()) (zero ()))) w,
+        spans (seq (one ()) (one ())) w
+    )
     |> _assert_eq ([ (0i32, 2i32); (2i32, 4i32); (5i32, 7i32) ], [ (0i32, 7i32) ], [])

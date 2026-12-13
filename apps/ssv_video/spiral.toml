@@ -1,0 +1,7 @@
+packageDir = '../../deps/spiral/lib'
+packages = ['|core-', 'spiral-', '../../lib-', '../regex_laws-', '../../lib/rx_model-', '../../lib/rx_fixtures-', '../../lib/rx_unicode-', '../../lib/rx_deriv-', '../../lib/rx_dfa-', '../../lib/rx_min-', '../../lib/rx_cert-', '../../lib/rx_agree-', '../../lib/rx_workloads-', '../../lib/rx_ssv_graph-', '../../lib/rx_ssv_layout-', '../../lib/rx_ssv_frame-']
+link = ['../../lib/rx_model-', '../../lib/rx_fixtures-', '../../lib/rx_unicode-', '../../lib/rx_deriv-', '../../lib/rx_dfa-', '../../lib/rx_min-', '../../lib/rx_cert-', '../../lib/rx_agree-', '../../lib/rx_workloads-', '../../lib/rx_ssv_graph-', '../../lib/rx_ssv_layout-', '../../lib/rx_ssv_frame-']
+modules = '''
+host
+ssv_video
+'''

@@ -1,0 +1,105 @@
+///- --package .
+:< regex_charset
+:< regex_syntax
+:< regex_reverse
+
+:# regex_spans_first static =
+    :< testing
+
+:| ^ lf =
+    | LfEps
+    | LfSet : char_set normal
+    | LfSeq : lf * lf
+    | LfAlt : lf * lf
+    | LfStar : lf
+
+:~ ^ lf_nullable (t : lf) : bool =
+    ?= t ?|
+    | LfEps => !+
+    | LfSet _ => !-
+    | LfSeq (a, b) => lf_nullable a && lf_nullable b
+    | LfAlt (a, b) => lf_nullable a || lf_nullable b
+    | LfStar _ => !+
+
+:~ ^ lderive (c : u32) (t : lf) : list lf =
+    ?= t ?|
+    | LfEps => []
+    | LfSet s => ? contains c s ?> [ LfEps ] |: []
+    | LfAlt (a, b) => listm::append (lderive c a) (lderive c b)
+    | LfSeq (a, b) =>
+        := through = lderive c a |> listm::map (\ (r : lf) => LfSeq (r, b))
+        ? lf_nullable a ?> listm::append through (lderive c b) |: through
+    | LfStar a => lderive c a |> listm::map (\ (r : lf) => LfSeq (r, t))
+
+:~ ^ until_accepting (threads : list lf) (acc : list lf) : list lf * bool =
+    ?= threads ?|
+    | t :: rest => ? lf_nullable t ?> (listm::rev (t :: acc), !+) |: until_accepting rest (t :: acc)
+    | [] => listm::rev acc, !-
+
+:~ ^ step_all (c : u32) (threads : list lf) : list lf =
+    ?= threads ?|
+    | t :: rest => listm::append (lderive c t) (step_all c rest)
+    | [] => []
+
+:~ ^ run_first (threads : list lf) (rest : list u32) (at : i32) (best : option i32) : option i32 =
+    := kept, accepted = until_accepting threads []
+    := best = ? accepted ?> Some at |: best
+    ?= kept, rest ?|
+    | [], _ => best
+    | _, (c :: more) => run_first (step_all c kept) more (at + 1i32) best
+    | _, [] => best
+
+:~ ^ drop_codes (n : i32) (xs : list u32) : list u32 =
+    ? n <= 0i32
+    ?> xs
+    |:
+        ?= xs ?|
+        | _ :: rest => drop_codes (n - 1i32) rest
+        | [] => []
+
+:~ ^ spans_first_from (t : lf) (codes : list u32) (from : i32) (len : i32) (acc : list (i32 * i32)) : list (i32 * i32) =
+    ? from > len
+    ?> listm::rev acc
+    |:
+        ?= run_first [ t ] (drop_codes from codes) from None ?|
+        | Some e => spans_first_from t codes (? e = from ?> e + 1i32 |: e) len ((from, e) :: acc)
+        | None => spans_first_from t codes (from + 1i32) len acc
+
+:= spans_first (t : lf) (codes : list u32) : list (i32 * i32) =
+    spans_first_from t codes 0i32 (listm::length codes) []
+
+:~ lf_code (c : u32) : lf = LfSet (single c)
+
+:~ sample_text () : list u32 = [ 97u32; 97u32; 98u32; 120u32; 97u32; 98u32; 98u32 ]
+
+///> rust
+///> gleam
+:# leftmost_first_spans_equal_spans_on_a_literal_and_on_a_plus_b =
+    := w = sample_text ()
+    := ab = LfSeq (lf_code 97u32, lf_code 98u32)
+    := a_plus_b = LfSeq (LfSeq (lf_code 97u32, LfStar (lf_code 97u32)), lf_code 98u32)
+    (
+        spans_first ab w = spans (seq (code 97u32) (code 98u32)) w,
+        spans_first a_plus_b w = spans (seq (plus (code 97u32)) (code 98u32)) w,
+        spans_first a_plus_b w
+    )
+    |> _assert_eq (!+, !+, [ 0i32, 3i32; 4i32, 6i32 ])
+
+///> rust
+///> gleam
+:# the_first_alternative_wins_where_leftmost_longest_picks_the_longer =
+    := w = [ 97u32; 97u32; 97u32 ]
+    := a_or_aa = LfAlt (lf_code 97u32, LfSeq (lf_code 97u32, lf_code 97u32))
+    (
+        (listm::length (spans_first a_or_aa w) : i32),
+        (listm::length (spans (alt (code 97u32) (seq (code 97u32) (code 97u32))) w) : i32)
+    )
+    |> _assert_eq (3i32, 2i32)
+
+///> rust
+///> gleam
+:# the_longer_first_alternative_wins_when_it_comes_first =
+    := w = [ 97u32; 97u32; 97u32 ]
+    := aa_or_a = LfAlt (LfSeq (lf_code 97u32, lf_code 97u32), lf_code 97u32)
+    (spans_first aa_or_a w, (listm::length (spans_first aa_or_a w) : i32))
+    |> _assert_eq ([ 0i32, 2i32; 2i32, 3i32 ], 2i32)

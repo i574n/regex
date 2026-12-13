@@ -29,7 +29,7 @@
 
 :~ matches (r : re) (w : list u32) : verdict = matches_on (r, w)
 
-:~ dot (f : rust_flags) : re = ? f.dot_all ?> any_code () |: set (complement (single 10u32))
+:~ dot (f : rust_flags) : re = ? f::dot_all ?> any_code () |: set (complement (single 10u32))
 
 :~ literal_step (f : rust_flags) (c : u32) (rest : list u32) : rust_step = literal_step_at (f, c, rest)
 
@@ -103,7 +103,7 @@
     |: NoAnchor
 
 :~ anchor_of (f : rust_flags) (codes : list u32) : anchor =
-    := line = ? f.multi ?> PinnedLine |: PinnedText
+    := line = ? f::multi ?> PinnedLine |: PinnedText
     ?= codes ?|
     | c :: rest ?& c = 94u32 => StartAnchor (line, rest)
     | c :: rest ?& c = 36u32 => EndAnchor (line, rest)
@@ -160,7 +160,7 @@
     | PinnedText => !+
     | _ => !-
 
-:~ word_set (f : rust_flags) : char_set normal = ? f.uni ?> unicode_word () |: ascii_word ()
+:~ word_set (f : rust_flags) : char_set normal = ? f::uni ?> unicode_word () |: ascii_word ()
 
 :~ ending_in (s : char_set normal) : re = seq (any_run ()) (set s)
 
@@ -198,20 +198,20 @@
 
 :~ flag_set_tail (f : rust_flags) (c : u32) (on : bool) : option rust_flags =
     ? c = 117u32
-    ?> Some { f with uni = on }
+    ?> Some { f ?| uni = on }
     |? c = 120u32
-    ?> Some { f with verbose = on }
+    ?> Some { f ?| verbose = on }
     |? c = 85u32
     ?> Some f
     |: None
 
 :~ flag_set (f : rust_flags) (c : u32) (on : bool) : option rust_flags =
     ? c = 105u32
-    ?> Some { f with fold = on }
+    ?> Some { f ?| fold = on }
     |? c = 109u32
-    ?> Some { f with multi = on }
+    ?> Some { f ?| multi = on }
     |? c = 115u32
-    ?> Some { f with dot_all = on }
+    ?> Some { f ?| dot_all = on }
     |: flag_set_tail f c on
 
 :| flag_next =

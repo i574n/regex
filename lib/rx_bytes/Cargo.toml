@@ -1,0 +1,30 @@
+[package]
+name = "rx_bytes"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+license.workspace = true
+license-file = "../../LICENSE"
+
+[package.metadata.spiral]
+entry = "rx_bytes.spi"
+output = "rx_bytes.rs"
+
+[lib]
+name = "rx_bytes"
+path = "rx_bytes.rs"
+
+[dependencies]
+rx_workloads = { workspace = true }
+rx_agree = { workspace = true }
+rx_cert = { workspace = true }
+rx_min = { workspace = true }
+rx_dfa = { workspace = true }
+rx_deriv = { workspace = true }
+rx_unicode = { workspace = true }
+rx_fixtures = { workspace = true }
+rx_model = { workspace = true }
+
+[lints]
+workspace = true

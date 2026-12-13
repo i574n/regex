@@ -1,0 +1,60 @@
+:< regex_derivative
+:< ssv_graph
+:< ssv_layout
+:< ssv_render
+:< rx_ssv_graph
+:< rx_ssv_frame
+:< sm'_operators
+:< host
+
+:= rust_append_bytes (path : string) (b : array u8) : () =
+    := v = b |> am'::base |> am'::to_vec
+    $'{ use std::io::Write; std::fs::OpenOptions::new().create(true).append(true).open(&*!path).unwrap().write_all(&*!v\
+        ).unwrap() }' : ()
+
+:~ fingerprint_from (seed : i64) (bs : list u8) : i64 =
+    listm::fold (\ h (b : u8) => !!!!Mod(h * 131i64 + !!!!Conv(`i64, b), 1000000007i64)) seed bs
+
+:~ ^ write_reel
+    (path : string) (g : graph) (states : i32) (r : reel) (k : i32) (total : i32) (fingerprint : i64)
+    : i32 * i64
+    =
+    ? k >= r::count
+    ?> total, fingerprint
+    |:
+        := frame = rx_ssv_frame::frame_at (g, states, r, k)
+        rust_append_bytes path (arraym::fromList frame)
+        write_reel path g states r (k + 1) (total + (listm::length frame : i32)) (fingerprint_from fingerprint frame)
+
+:= main () : i32 =
+    := path = env_text "SSV_FRAMES_OUT"
+    := r =
+        {
+            w = env_i32 "SSV_WIDTH" 320i32
+            h = env_i32 "SSV_HEIGHT" 180i32
+            count = env_i32 "SSV_FRAMES" 48i32
+            margin = 24.0
+        }
+    := g = graph_for (fourth_from_end ())
+    := states = max 1i32 (listm::length g::states : i32)
+    ? path = "" ?>
+        print_line "SSV-FRAMES-FAILED set SSV_FRAMES_OUT to the raw RGB24 output path"
+        1i32
+    |:
+        file_system::write_bytes path (arraym::fromList ([] : list u8))
+        := total, fingerprint = write_reel path g states r 0i32 0i32 7i64
+        print_line (
+            "SSV-FRAMES "
+            ++# sm'::obj_to_string r::count
+            ++# " frames "
+            ++# sm'::obj_to_string r::w
+            ++# "x"
+            ++# sm'::obj_to_string r::h
+            ++# " states "
+            ++# sm'::obj_to_string states
+            ++# " bytes "
+            ++# sm'::obj_to_string total
+            ++# " digest "
+            ++# sm'::obj_to_string fingerprint
+        )
+        0i32

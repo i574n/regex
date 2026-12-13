@@ -1,6 +1,6 @@
 deps/
 target/
 dist/
-bench/report.html
-bench/bench.rs
-ssv_video/ssv_video.rs
+apps/bench/report.html
+apps/bench/bench.rs
+apps/ssv_video/ssv_video.rs

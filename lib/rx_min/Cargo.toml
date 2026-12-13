@@ -1,0 +1,26 @@
+[package]
+name = "rx_min"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+license.workspace = true
+license-file = "../../LICENSE"
+
+[package.metadata.spiral]
+entry = "rx_min.spi"
+output = "rx_min.rs"
+
+[lib]
+name = "rx_min"
+path = "rx_min.rs"
+
+[dependencies]
+rx_dfa = { workspace = true }
+rx_deriv = { workspace = true }
+rx_unicode = { workspace = true }
+rx_fixtures = { workspace = true }
+rx_model = { workspace = true }
+
+[lints]
+workspace = true
