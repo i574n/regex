@@ -44,17 +44,55 @@ dependencies = [
 name = "regex-bench"
 version = "0.0.1"
 dependencies = [
+ "rx_agree",
+ "rx_bench_core",
+ "rx_bench_ext",
+ "rx_bench_extra",
+ "rx_bench_fuzz",
+ "rx_bench_report",
+ "rx_bytes",
+ "rx_cert",
  "rx_conformance",
  "rx_crate",
+ "rx_dense",
+ "rx_deriv",
+ "rx_dfa",
  "rx_emit",
  "rx_external",
  "rx_facts",
+ "rx_fixtures",
+ "rx_hopcroft",
  "rx_lazy",
+ "rx_min",
+ "rx_model",
+ "rx_rust",
+ "rx_rust_class",
+ "rx_rust_fold",
+ "rx_rust_lex",
+ "rx_rust_parts",
+ "rx_rust_word",
+ "rx_table",
+ "rx_unicode",
+ "rx_workloads",
 ]
 
 [[package]]
 name = "regex-ssv-video"
 version = "0.0.1"
+dependencies = [
+ "rx_agree",
+ "rx_cert",
+ "rx_deriv",
+ "rx_dfa",
+ "rx_fixtures",
+ "rx_min",
+ "rx_model",
+ "rx_ssv_frame",
+ "rx_ssv_graph",
+ "rx_ssv_layout",
+ "rx_unicode",
+ "rx_workloads",
+]
 
 [[package]]
 name = "regex-syntax"
@@ -63,28 +101,550 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d6f6ff9a378485b298a5286656da665ba74413d36db0979633275d2e708145d4"
 
 [[package]]
+name = "rx_agree"
+version = "0.0.1"
+dependencies = [
+ "rx_cert",
+ "rx_deriv",
+ "rx_dfa",
+ "rx_fixtures",
+ "rx_min",
+ "rx_model",
+ "rx_unicode",
+]
+
+[[package]]
+name = "rx_bench_core"
+version = "0.0.1"
+dependencies = [
+ "rx_agree",
+ "rx_bench_ext",
+ "rx_bytes",
+ "rx_cert",
+ "rx_conformance",
+ "rx_crate",
+ "rx_dense",
+ "rx_deriv",
+ "rx_dfa",
+ "rx_emit",
+ "rx_external",
+ "rx_facts",
+ "rx_fixtures",
+ "rx_hopcroft",
+ "rx_lazy",
+ "rx_min",
+ "rx_model",
+ "rx_rust",
+ "rx_rust_class",
+ "rx_rust_fold",
+ "rx_rust_lex",
+ "rx_rust_parts",
+ "rx_rust_word",
+ "rx_table",
+ "rx_unicode",
+ "rx_workloads",
+]
+
+[[package]]
+name = "rx_bench_ext"
+version = "0.0.1"
+dependencies = [
+ "rx_agree",
+ "rx_bytes",
+ "rx_cert",
+ "rx_conformance",
+ "rx_crate",
+ "rx_dense",
+ "rx_deriv",
+ "rx_dfa",
+ "rx_emit",
+ "rx_external",
+ "rx_facts",
+ "rx_fixtures",
+ "rx_hopcroft",
+ "rx_lazy",
+ "rx_min",
+ "rx_model",
+ "rx_rust",
+ "rx_rust_class",
+ "rx_rust_fold",
+ "rx_rust_lex",
+ "rx_rust_parts",
+ "rx_rust_word",
+ "rx_table",
+ "rx_unicode",
+ "rx_workloads",
+]
+
+[[package]]
+name = "rx_bench_extra"
+version = "0.0.1"
+dependencies = [
+ "rx_agree",
+ "rx_bytes",
+ "rx_cert",
+ "rx_conformance",
+ "rx_crate",
+ "rx_dense",
+ "rx_deriv",
+ "rx_dfa",
+ "rx_emit",
+ "rx_external",
+ "rx_facts",
+ "rx_fixtures",
+ "rx_hopcroft",
+ "rx_lazy",
+ "rx_min",
+ "rx_model",
+ "rx_rust",
+ "rx_rust_class",
+ "rx_rust_fold",
+ "rx_rust_lex",
+ "rx_rust_parts",
+ "rx_rust_word",
+ "rx_table",
+ "rx_unicode",
+ "rx_workloads",
+]
+
+[[package]]
+name = "rx_bench_fuzz"
+version = "0.0.1"
+dependencies = [
+ "rx_agree",
+ "rx_bench_extra",
+ "rx_bytes",
+ "rx_cert",
+ "rx_conformance",
+ "rx_crate",
+ "rx_dense",
+ "rx_deriv",
+ "rx_dfa",
+ "rx_emit",
+ "rx_external",
+ "rx_facts",
+ "rx_fixtures",
+ "rx_hopcroft",
+ "rx_lazy",
+ "rx_min",
+ "rx_model",
+ "rx_rust",
+ "rx_rust_class",
+ "rx_rust_fold",
+ "rx_rust_lex",
+ "rx_rust_parts",
+ "rx_rust_word",
+ "rx_table",
+ "rx_unicode",
+ "rx_workloads",
+]
+
+[[package]]
+name = "rx_bench_report"
+version = "0.0.1"
+dependencies = [
+ "rx_agree",
+ "rx_bench_core",
+ "rx_bench_ext",
+ "rx_bench_extra",
+ "rx_bytes",
+ "rx_cert",
+ "rx_conformance",
+ "rx_crate",
+ "rx_dense",
+ "rx_deriv",
+ "rx_dfa",
+ "rx_emit",
+ "rx_external",
+ "rx_facts",
+ "rx_fixtures",
+ "rx_hopcroft",
+ "rx_lazy",
+ "rx_min",
+ "rx_model",
+ "rx_rust",
+ "rx_rust_class",
+ "rx_rust_fold",
+ "rx_rust_lex",
+ "rx_rust_parts",
+ "rx_rust_word",
+ "rx_table",
+ "rx_unicode",
+ "rx_workloads",
+]
+
+[[package]]
+name = "rx_bytes"
+version = "0.0.1"
+dependencies = [
+ "rx_agree",
+ "rx_cert",
+ "rx_deriv",
+ "rx_dfa",
+ "rx_fixtures",
+ "rx_min",
+ "rx_model",
+ "rx_unicode",
+ "rx_workloads",
+]
+
+[[package]]
+name = "rx_cert"
+version = "0.0.1"
+dependencies = [
+ "rx_deriv",
+ "rx_dfa",
+ "rx_fixtures",
+ "rx_min",
+ "rx_model",
+ "rx_unicode",
+]
+
+[[package]]
 name = "rx_conformance"
 version = "0.0.1"
+dependencies = [
+ "rx_agree",
+ "rx_cert",
+ "rx_deriv",
+ "rx_dfa",
+ "rx_fixtures",
+ "rx_min",
+ "rx_model",
+ "rx_rust",
+ "rx_rust_class",
+ "rx_rust_fold",
+ "rx_rust_lex",
+ "rx_rust_parts",
+ "rx_rust_word",
+ "rx_unicode",
+ "rx_workloads",
+]
 
 [[package]]
 name = "rx_crate"
 version = "0.0.1"
 dependencies = [
  "regex",
+ "regex-automata",
+]
+
+[[package]]
+name = "rx_dense"
+version = "0.0.1"
+dependencies = [
+ "rx_agree",
+ "rx_bytes",
+ "rx_cert",
+ "rx_deriv",
+ "rx_dfa",
+ "rx_fixtures",
+ "rx_min",
+ "rx_model",
+ "rx_table",
+ "rx_unicode",
+ "rx_workloads",
+]
+
+[[package]]
+name = "rx_deriv"
+version = "0.0.1"
+dependencies = [
+ "rx_fixtures",
+ "rx_model",
+ "rx_unicode",
+]
+
+[[package]]
+name = "rx_dfa"
+version = "0.0.1"
+dependencies = [
+ "rx_deriv",
+ "rx_fixtures",
+ "rx_model",
+ "rx_unicode",
 ]
 
 [[package]]
 name = "rx_emit"
 version = "0.0.1"
+dependencies = [
+ "rx_agree",
+ "rx_cert",
+ "rx_deriv",
+ "rx_dfa",
+ "rx_fixtures",
+ "rx_min",
+ "rx_model",
+ "rx_table",
+ "rx_unicode",
+ "rx_workloads",
+]
 
 [[package]]
 name = "rx_external"
 version = "0.0.1"
+dependencies = [
+ "rx_agree",
+ "rx_cert",
+ "rx_deriv",
+ "rx_dfa",
+ "rx_fixtures",
+ "rx_min",
+ "rx_model",
+ "rx_unicode",
+ "rx_workloads",
+]
 
 [[package]]
 name = "rx_facts"
 version = "0.0.1"
+dependencies = [
+ "rx_agree",
+ "rx_cert",
+ "rx_deriv",
+ "rx_dfa",
+ "rx_fixtures",
+ "rx_min",
+ "rx_model",
+ "rx_unicode",
+ "rx_workloads",
+]
+
+[[package]]
+name = "rx_fixtures"
+version = "0.0.1"
+dependencies = [
+ "rx_model",
+]
+
+[[package]]
+name = "rx_hopcroft"
+version = "0.0.1"
+dependencies = [
+ "rx_agree",
+ "rx_cert",
+ "rx_deriv",
+ "rx_dfa",
+ "rx_fixtures",
+ "rx_min",
+ "rx_model",
+ "rx_unicode",
+ "rx_workloads",
+]
 
 [[package]]
 name = "rx_lazy"
 version = "0.0.1"
+dependencies = [
+ "rx_agree",
+ "rx_cert",
+ "rx_deriv",
+ "rx_dfa",
+ "rx_fixtures",
+ "rx_min",
+ "rx_model",
+ "rx_unicode",
+ "rx_workloads",
+]
+
+[[package]]
+name = "rx_min"
+version = "0.0.1"
+dependencies = [
+ "rx_deriv",
+ "rx_dfa",
+ "rx_fixtures",
+ "rx_model",
+ "rx_unicode",
+]
+
+[[package]]
+name = "rx_model"
+version = "0.0.1"
+
+[[package]]
+name = "rx_rust"
+version = "0.0.1"
+dependencies = [
+ "rx_agree",
+ "rx_cert",
+ "rx_deriv",
+ "rx_dfa",
+ "rx_fixtures",
+ "rx_min",
+ "rx_model",
+ "rx_rust_class",
+ "rx_rust_fold",
+ "rx_rust_lex",
+ "rx_rust_parts",
+ "rx_rust_word",
+ "rx_unicode",
+ "rx_workloads",
+]
+
+[[package]]
+name = "rx_rust_class"
+version = "0.0.1"
+dependencies = [
+ "rx_agree",
+ "rx_cert",
+ "rx_deriv",
+ "rx_dfa",
+ "rx_fixtures",
+ "rx_min",
+ "rx_model",
+ "rx_rust_fold",
+ "rx_rust_lex",
+ "rx_unicode",
+ "rx_workloads",
+]
+
+[[package]]
+name = "rx_rust_fold"
+version = "0.0.1"
+dependencies = [
+ "rx_agree",
+ "rx_cert",
+ "rx_deriv",
+ "rx_dfa",
+ "rx_fixtures",
+ "rx_min",
+ "rx_model",
+ "rx_rust_lex",
+ "rx_unicode",
+ "rx_workloads",
+]
+
+[[package]]
+name = "rx_rust_lex"
+version = "0.0.1"
+dependencies = [
+ "rx_agree",
+ "rx_cert",
+ "rx_deriv",
+ "rx_dfa",
+ "rx_fixtures",
+ "rx_min",
+ "rx_model",
+ "rx_unicode",
+ "rx_workloads",
+]
+
+[[package]]
+name = "rx_rust_parts"
+version = "0.0.1"
+dependencies = [
+ "rx_agree",
+ "rx_cert",
+ "rx_deriv",
+ "rx_dfa",
+ "rx_fixtures",
+ "rx_min",
+ "rx_model",
+ "rx_rust_class",
+ "rx_rust_fold",
+ "rx_rust_lex",
+ "rx_unicode",
+ "rx_workloads",
+]
+
+[[package]]
+name = "rx_rust_word"
+version = "0.0.1"
+dependencies = [
+ "rx_agree",
+ "rx_cert",
+ "rx_deriv",
+ "rx_dfa",
+ "rx_fixtures",
+ "rx_min",
+ "rx_model",
+ "rx_rust_class",
+ "rx_rust_fold",
+ "rx_rust_lex",
+ "rx_rust_parts",
+ "rx_unicode",
+ "rx_workloads",
+]
+
+[[package]]
+name = "rx_ssv_frame"
+version = "0.0.1"
+dependencies = [
+ "rx_agree",
+ "rx_cert",
+ "rx_deriv",
+ "rx_dfa",
+ "rx_fixtures",
+ "rx_min",
+ "rx_model",
+ "rx_ssv_graph",
+ "rx_ssv_layout",
+ "rx_unicode",
+ "rx_workloads",
+]
+
+[[package]]
+name = "rx_ssv_graph"
+version = "0.0.1"
+dependencies = [
+ "rx_agree",
+ "rx_cert",
+ "rx_deriv",
+ "rx_dfa",
+ "rx_fixtures",
+ "rx_min",
+ "rx_model",
+ "rx_unicode",
+ "rx_workloads",
+]
+
+[[package]]
+name = "rx_ssv_layout"
+version = "0.0.1"
+dependencies = [
+ "rx_agree",
+ "rx_cert",
+ "rx_deriv",
+ "rx_dfa",
+ "rx_fixtures",
+ "rx_min",
+ "rx_model",
+ "rx_ssv_graph",
+ "rx_unicode",
+ "rx_workloads",
+]
+
+[[package]]
+name = "rx_table"
+version = "0.0.1"
+dependencies = [
+ "rx_agree",
+ "rx_bytes",
+ "rx_cert",
+ "rx_deriv",
+ "rx_dfa",
+ "rx_fixtures",
+ "rx_min",
+ "rx_model",
+ "rx_unicode",
+ "rx_workloads",
+]
+
+[[package]]
+name = "rx_unicode"
+version = "0.0.1"
+dependencies = [
+ "rx_model",
+]
+
+[[package]]
+name = "rx_workloads"
+version = "0.0.1"
+dependencies = [
+ "rx_deriv",
+ "rx_fixtures",
+ "rx_model",
+ "rx_unicode",
+]
